@@ -198,10 +198,12 @@ function renderPath(){
     ul.className='path-label';
     ul.textContent = unit.desc;
     unitNode.appendChild(ul);
+    const allDone = unit.lessons.every(l=>{ const c=state.completedLessons[l.id]; return !!(c && (c===true || c.crowns>=1)); });
+    if(allDone){ uc.innerHTML = '✓'; uc.style.fontSize='32px'; ul.textContent = unit.desc + ' ✓'; }
     const ub = document.createElement('div');
     const ubSide = unitOff >= 0 ? 'left' : 'right';
     ub.className = 'path-bubble ' + ubSide + ' unit-bubble';
-    ub.textContent = MOTIVATION_QUOTES[uIdx % MOTIVATION_QUOTES.length];
+    ub.textContent = allDone ? 'Unit complete! Amazing work!' : MOTIVATION_QUOTES[uIdx % MOTIVATION_QUOTES.length];
     unitNode.appendChild(ub);
     container.appendChild(unitNode);
     const line = document.createElement('div'); line.className='path-line';
@@ -252,6 +254,31 @@ function renderPath(){
       }
       pathIdx++;
     });
+    if((uIdx+1) % 10 === 0){
+      const tOff = offsets[pathIdx % offsets.length];
+      const tNode = document.createElement('div');
+      tNode.className='path-node';
+      tNode.style.transform = `translateX(${tOff}px)`;
+      const tc = document.createElement('div');
+      tc.className='path-circle test-circle';
+      const testId = 'writing_test_u'+(uIdx+1);
+      const tDone = !!(state.completedLessons[testId] && (state.completedLessons[testId]===true || state.completedLessons[testId].crowns>=1));
+      tc.innerHTML = tDone ? '✓' : '✍';
+      if(tDone) tc.classList.add('done'); else tc.classList.add('current');
+      tc.addEventListener('click', ()=>startWritingTest(uIdx));
+      tNode.appendChild(tc);
+      const tl = document.createElement('div'); tl.className='path-label'; tl.textContent = 'Writing Test ' + ((uIdx+1)/10);
+      tNode.appendChild(tl);
+      const tb = document.createElement('div'); tb.className='path-bubble ' + (tOff>=0?'left':'right') + ' unit-bubble';
+      tb.textContent = tDone ? 'Test passed! Great writing!' : 'Time for a writing test!';
+      tNode.appendChild(tb);
+      container.appendChild(tNode);
+      const tln = document.createElement('div'); tln.className='path-line';
+      const nOff2 = offsets[(pathIdx+1)%offsets.length];
+      tln.style.transform = `translateX(${(tOff+nOff2)/2}px) rotate(${(nOff2-tOff)*0.15}deg)`;
+      container.appendChild(tln);
+      pathIdx++;
+    }
     if(uIdx < UNITS.length-1){
       const ln = document.createElement('div'); ln.className='path-line';
       const cur = offsets[(pathIdx-1+offsets.length)%offsets.length];
@@ -274,11 +301,38 @@ let answered = false;
 let matchState = null;
 let arrangeState = null;
 
+
+function buildWritingTest(uIdx){
+  const start = Math.max(0, uIdx-9);
+  const pool = [];
+  for(let i=start;i<=uIdx && i<UNITS.length;i++){
+    UNITS[i].lessons.forEach(l=>{
+      l.exercises.forEach(ex=>{
+        if(ex.type==='translate' && ex.source){
+          pool.push({type:'translate', prompt:'Writing test: translate to German', source: ex.source, answer: ex.answer, hint: ex.hint||''});
+        } else if(ex.type==='fill' && ex.sentence && ex.answer){
+          pool.push({type:'fill', prompt:'Writing test: complete the sentence', sentence: ex.sentence, answer: ex.answer});
+        } else if(ex.type==='speak' && ex.target){
+          pool.push({type:'translate', prompt:'Writing test: write this in German', source: 'Write: ' + ex.target, answer:[ex.target, ex.target.toLowerCase()]});
+        }
+      });
+    });
+  }
+  // unique by source/sentence
+  const seen=new Set();
+  const uniq=pool.filter(x=>{ const k=(x.source||x.sentence||'')+'|'+(x.answer||''); if(seen.has(k)) return false; seen.add(k); return true; });
+  const pick = uniq.sort(()=>Math.random()-0.5).slice(0,8);
+  return pick.length ? pick : [{type:'translate',prompt:'Writing test',source:'Hello',answer:['Hallo']}];
+}
+function startWritingTest(uIdx){
+  const id = 'writing_test_u'+(uIdx+1);
+  const lesson = { id, title:`Writing Test (Units ${Math.max(1,uIdx-8)}-${uIdx+1})`, exercises: buildWritingTest(uIdx), isWritingTest:true, unitIndex:uIdx };
+  startLesson(lesson);
+}
 function startLesson(lesson){
-  // inject review exercises from previous units
   let exercises = [...lesson.exercises];
   const unitIdx = UNITS.findIndex(u=>u.lessons.some(l=>l.id===lesson.id));
-  if(unitIdx > 0){
+  if(!lesson.isWritingTest && unitIdx > 0){
     const prevUnit = UNITS[unitIdx-1];
     const prevLesson = prevUnit.lessons[prevUnit.lessons.length-1];
     const review = prevLesson.exercises.slice(0,2).map(e=>({...e, prompt: (e.prompt||'')+' (review)'}));
@@ -379,6 +433,48 @@ function renderExercise(){
   }
 }
 
+
+function getWordGloss(word){
+  if(!word) return null;
+  const clean = word.toLowerCase().replace(/[?.,!]/g,'').trim();
+  if(!clean) return null;
+  const map = {
+    ich:'I', du:'you', er:'he', sie:'she/they', es:'it', wir:'we', ihr:'you(pl)', bin:'am', bist:'are', ist:'is', sind:'are', seid:'are',
+    ein:'a', eine:'a', einen:'a', einem:'a', einer:'a', der:'the', die:'the', das:'the', den:'the', dem:'the',
+    nicht:'not', und:'and', oder:'or', aber:'but', ja:'yes', nein:'no', wie:'how', was:'what', wo:'where', wer:'who',
+    geht:'goes', gut:'good', mir:'me/to me', es:'it', heisse:'am called', heisst:'is called', komme:'come', aus:'from', wohne:'live', in:'in'
+  };
+  if(map[clean]) return map[clean];
+  if(typeof DICTIONARY !== 'undefined'){
+    const f = DICTIONARY.find(([de])=>de.toLowerCase()===clean);
+    if(f) return f[1];
+  }
+  return null;
+}
+function getExerciseHint(ex){
+  if(!ex) return '';
+  if(ex.meaning) return ex.meaning;
+  if(ex.hint) return ex.hint;
+  if(ex.source) return 'Meaning: ' + ex.source;
+  if(ex.type==='arrange' && Array.isArray(ex.answer)){
+    const gloss = ex.answer.map(w=>{ const g=getWordGloss(w); return g ? `${w}=${g}` : null; }).filter(Boolean);
+    if(gloss.length) return 'Word hint: ' + gloss.join(', ');
+    return 'Arrange to form the correct German sentence.';
+  }
+  if(ex.type==='speak' && ex.target){
+    const gloss = ex.target.split(/\s+/).map(w=>{ const g=getWordGloss(w); return g ? `${w}=${g}` : null; }).filter(Boolean);
+    if(gloss.length) return 'Meaning hint: ' + gloss.join(', ');
+  }
+  if(ex.type==='fill' && ex.sentence){
+    const gloss = ex.sentence.split(/\s+/).map(w=>{ const g=getWordGloss(w); return g ? `${w}=${g}` : null; }).filter(Boolean);
+    if(gloss.length) return 'Hint: ' + gloss.slice(0,8).join(', ');
+  }
+  if(ex.type==='listen' && ex.audioText){
+    const gloss = ex.audioText.split(/\s+/).map(w=>{ const g=getWordGloss(w); return g ? `${w}=${g}` : null; }).filter(Boolean);
+    if(gloss.length) return 'Meaning hint: ' + gloss.join(', ');
+  }
+  return '';
+}
 function renderMC(ex,body){
   const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Select the correct answer';
   body.appendChild(title);
@@ -427,6 +523,7 @@ function renderTranslate(ex,body){
 function renderListen(ex,body){
   const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Type what you hear';
   body.appendChild(title);
+  const hint = getExerciseHint(ex); if(hint){ const h=document.createElement('div'); h.className='ex-sub'; h.style.marginBottom='8px'; h.textContent = hint; body.appendChild(h); }
   const play = document.createElement('button'); play.className='mic-btn'; play.style.background='var(--blue)'; play.innerHTML='&#128266;';
   play.onclick = ()=>speak(ex.audioText);
   const slow = document.createElement('button'); slow.className='speaker-btn'; slow.textContent='🐢'; slow.title='Slow';
@@ -444,6 +541,7 @@ function renderListen(ex,body){
 function renderSpeak(ex,body){
   const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Say this out loud';
   body.appendChild(title);
+  const hint = getExerciseHint(ex); if(hint){ const h=document.createElement('div'); h.className='ex-sub'; h.style.marginBottom='8px'; h.textContent = hint; body.appendChild(h); }
   const target = document.createElement('div'); target.className='speak-target'; target.textContent = ex.target;
   body.appendChild(target);
   const sp = document.createElement('button'); sp.className='speaker-btn'; sp.style.margin='0 auto 12px'; sp.innerHTML='&#128266;';
@@ -560,6 +658,7 @@ function handleMatchClick(item, side){
 function renderArrange(ex,body){
   const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Arrange the words';
   body.appendChild(title);
+  const hint = getExerciseHint(ex); if(hint){ const h=document.createElement('div'); h.className='ex-sub'; h.style.marginBottom='8px'; h.textContent = hint; body.appendChild(h); }
   const bank = document.createElement('div'); bank.className='arrange-bank'; bank.id='arrangeBank';
   const answer = document.createElement('div'); answer.className='arrange-answer'; answer.id='arrangeAnswer';
   body.appendChild(answer);
@@ -600,6 +699,7 @@ function moveTile(tile, word, from){
 function renderFill(ex,body){
   const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Complete the sentence';
   body.appendChild(title);
+  const hint = getExerciseHint(ex); if(hint){ const h=document.createElement('div'); h.className='ex-sub'; h.style.marginBottom='8px'; h.textContent = hint; body.appendChild(h); }
   const sent = document.createElement('div'); sent.className='word-card'; sent.textContent = ex.sentence;
   body.appendChild(sent);
   const input = document.createElement('input'); input.className='text-input'; input.id='answerInput'; input.placeholder='Missing word...';

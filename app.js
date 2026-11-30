@@ -38,6 +38,9 @@ function showView(name){
   $$('.bottom-nav a').forEach(a=>a.classList.toggle('active', a.dataset.view===name));
 }
 function updateTopbar(){
+  const lvl = Object.keys(state.completedLessons).length + 1;
+  const lv = document.getElementById('levelVal');
+  if(lv) lv.textContent = lvl;
   $('#streakVal').textContent = state.streak;
   $('#gemsVal').textContent = state.gems;
   $('#heartsVal').textContent = state.hearts>=999 ? '∞' : state.hearts;
@@ -88,6 +91,10 @@ document.addEventListener('click', e=>{
   }
   if(e.target.dataset && e.target.dataset.action==='flashcards'){
     openFlashcards();
+  }
+  if(e.target.dataset && e.target.dataset.action==='mixedreview'){
+    const all=[]; UNITS.forEach(u=>u.lessons.forEach(l=>all.push(l)));
+    startLesson(all[Math.floor(Math.random()*all.length)]);
   }
   if(e.target.dataset && e.target.dataset.action==='practice'){
     // start a random lesson

@@ -41,6 +41,8 @@ function updateTopbar(){
   const lvl = Object.keys(state.completedLessons).length + 1;
   const lv = document.getElementById('levelVal');
   if(lv) lv.textContent = lvl;
+  const pv = document.getElementById('progressVal');
+  if(pv){ const total = UNITS.reduce((a,u)=>a+u.lessons.length,0); const done = Object.keys(state.completedLessons).length; pv.textContent = Math.round((done/total)*100)+'%'; }
   $('#streakVal').textContent = state.streak;
   $('#gemsVal').textContent = state.gems;
   $('#heartsVal').textContent = state.hearts>=999 ? '∞' : state.hearts;

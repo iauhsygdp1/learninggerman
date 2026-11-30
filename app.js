@@ -74,7 +74,6 @@ function navigateTo(view){
   if(view==='grammar') renderGrammar();
   if(view==='chat') renderChat();
   if(view==='dict') renderDict();
-  injectMotivationQuotes();
   saveResumeState({view});
 }
 $$('.side-item').forEach(item=>{
@@ -189,6 +188,10 @@ function renderPath(){
     ul.className='path-label';
     ul.textContent = unit.desc;
     unitNode.appendChild(ul);
+    const ub = document.createElement('div');
+    ub.className = 'path-bubble ' + (uIdx % 2 === 0 ? 'left' : 'right') + ' unit-bubble';
+    ub.textContent = MOTIVATION_QUOTES[uIdx % MOTIVATION_QUOTES.length];
+    unitNode.appendChild(ub);
     container.appendChild(unitNode);
     const line = document.createElement('div'); line.className='path-line'; container.appendChild(line);
 
@@ -1122,7 +1125,6 @@ function startApp(){
   }
   updateTopbar();
   renderPath();
-  injectMotivationQuotes();
   // voices load
   if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = ()=>{}; }
   // streak check on load
@@ -1153,46 +1155,27 @@ function startApp(){
 
 
 const MOTIVATION_QUOTES = [
-  "You\u2019ve got this! One word at a time.",
-  "Small steps = big progress.",
-  "Keep going \u2014 you\u2019re doing great!",
-  "Every lesson makes you stronger.",
-  "Nice momentum! Keep it up.",
-  "Learning German? You\u2019re crushing it.",
-  "Consistency beats perfection.",
-  "Your brain is leveling up!",
-  "One more lesson \u2014 you can do it!",
-  "Proud progress. Keep rolling!",
-  "Mistakes mean you\u2019re learning.",
-  "Stay curious, keep practicing.",
-  "You\u2019re closer than you think.",
-  "Great effort! Let\u2019s go!",
-  "Focus, breathe, learn.",
-  "You\u2019re building a real skill."
+  "The more you learn, the easier it gets with Leyla!",
+  "Every word you learn makes talking with Leyla smoother.",
+  "Keep going \u2014 little steps make a big difference.",
+  "You\u2019re getting better with every lesson!",
+  "Learning German will make moments with Leyla even easier.",
+  "Nice! Another step forward.",
+  "Practice now, feel confident later with Leyla.",
+  "You\u2019ve got this \u2014 keep the streak alive!",
+  "Each lesson brings you closer to easy chats with Leyla.",
+  "Great work! Your German is growing.",
+  "A little practice today goes a long way with Leyla.",
+  "You\u2019re building real progress \u2014 keep it up!",
+  "The more you practice, the more natural it feels with Leyla.",
+  "Awesome effort! One more word at a time.",
+  "Every lesson makes German feel easier with Leyla.",
+  "Keep going \u2014 you\u2019re doing amazing!",
+  "Small wins add up. You\u2019re learning fast!",
+  "Soon German will feel easy when you talk with Leyla.",
+  "You\u2019re on a roll \u2014 don\u2019t stop now!",
+  "Learning a bit each day makes everything easier with Leyla."
 ];
-function motivationQuoteHTML(i){
-  const q = MOTIVATION_QUOTES[i % MOTIVATION_QUOTES.length];
-  return `<div class="motivation-quote"><span class="mq-dot"></span><span>${q}</span></div>`;
-}
-function injectMotivationQuotes(){
-  document.querySelectorAll('.motivation-quote-dynamic').forEach(e=>e.remove());
-  const targets = [
-    {sel:'#view-learn .daily-goal', idx:0, pos:'afterend'},
-    {sel:'#view-learn .wotd', idx:1, pos:'afterend'},
-    {sel:'#view-practice .view-title', idx:2, pos:'afterend'},
-    {sel:'#view-profile .stats-grid', idx:3, pos:'afterend'},
-    {sel:'#view-quests .view-title', idx:4, pos:'afterend'},
-    {sel:'#view-shop .view-title', idx:5, pos:'afterend'},
-  ];
-  targets.forEach(t=>{
-    const el=document.querySelector(t.sel);
-    if(!el) return;
-    const d=document.createElement('div');
-    d.className='motivation-quote-dynamic';
-    d.innerHTML=motivationQuoteHTML(t.idx);
-    el.insertAdjacentElement(t.pos,d);
-  });
-}
 function init(){
   if(sessionStorage.getItem('dg_auth') === '1'){ startApp(); }
   else { showPasswordGate(startApp); }

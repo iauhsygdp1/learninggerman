@@ -70,6 +70,7 @@ function navigateTo(view){
   if(view==='profile') renderProfile();
   if(view==='grammar') renderGrammar();
   if(view==='chat') renderChat();
+  if(view==='dict') renderDict();
 }
 $$('.side-item').forEach(item=>{
   item.addEventListener('click', e=>{
@@ -992,6 +993,24 @@ $('#chatSend').addEventListener('click', ()=>{
 });
 $('#chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter') $('#chatSend').click(); });
 
+function renderDict(){
+  const inp = document.getElementById('dictSearch');
+  const res = document.getElementById('dictResults');
+  if(!inp||!res) return;
+  function search(){
+    const q = inp.value.toLowerCase().trim();
+    res.innerHTML='';
+    const filtered = q ? DICTIONARY.filter(([de,en])=>de.toLowerCase().includes(q)||en.toLowerCase().includes(q)) : DICTIONARY;
+    filtered.slice(0,50).forEach(([de,en])=>{
+      const row = document.createElement('div'); row.className='quest-card';
+      row.innerHTML = `<div class="quest-info"><div class="quest-title">${de}</div><div class="quest-desc">${en}</div></div>`;
+      const sp = document.createElement('button'); sp.className='speaker-btn'; sp.innerHTML='🔊'; sp.onclick=()=>speak(de); row.appendChild(sp);
+      res.appendChild(row);
+    });
+  }
+  inp.oninput = search;
+  search();
+}
 // ---------- Init ----------
 function init(){
   if(state.dark){ document.body.classList.add('dark'); }

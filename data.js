@@ -620,6 +620,21 @@ const SHOP = [
   {icon:"gold",name:"Golden Owl",desc:"Premium mascot",price:10000,type:"cosmetic"},
 ];
 
+// Dictionary
+const DICTIONARY = [
+  ["Hallo","Hello"],["Danke","Thanks"],["Bitte","Please"],["Guten Morgen","Good morning"],["Gute Nacht","Good night"],
+  ["Mutter","Mother"],["Vater","Father"],["Bruder","Brother"],["Schwester","Sister"],["Sohn","Son"],["Tochter","Daughter"],
+  ["Apfel","Apple"],["Brot","Bread"],["Käse","Cheese"],["Wasser","Water"],["Kaffee","Coffee"],["Tee","Tea"],["Milch","Milk"],
+  ["Hund","Dog"],["Katze","Cat"],["Vogel","Bird"],["Fisch","Fish"],["Pferd","Horse"],
+  ["rot","red"],["blau","blue"],["grün","green"],["gelb","yellow"],["schwarz","black"],["weiß","white"],
+  ["eins","one"],["zwei","two"],["drei","three"],["vier","four"],["fünf","five"],
+  ["Auto","Car"],["Bus","Bus"],["Zug","Train"],["Fahrrad","Bicycle"],
+  ["Kopf","Head"],["Hand","Hand"],["Fuß","Foot"],["Auge","Eye"],
+  ["Haus","House"],["Tür","Door"],["Fenster","Window"],["Tisch","Table"],["Stuhl","Chair"],
+  ["glücklich","happy"],["traurig","sad"],["müde","tired"],["wütend","angry"],
+  ["jetzt","now"],["später","later"],["vorher","before"],["nachher","after"],
+  ["Buch","Book"],["Schule","School"],["Lehrer","Teacher"],["Student","Student"],
+];
 // Grammar guide
 const GRAMMAR = [
   {title:"Noun genders", body:"German nouns have three genders: der (masculine), die (feminine), das (neuter). Plural is always die. Learn the article with each noun."},

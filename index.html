@@ -6,7 +6,7 @@
 <title>Duolingo - Learn German</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&family=Merriweather:wght@400;700&family=Roboto+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css" />
 <link rel="manifest" href="manifest.json" />
 </head>
@@ -40,6 +40,7 @@
       <a class="side-item" data-view="shop" href="#"><span class="side-icon">&#128722;</span> Shop</a>
       <a class="side-item" data-view="profile" href="#"><span class="side-icon">&#128100;</span> Profile</a>
       <a class="side-item" data-view="more" href="#"><span class="side-icon">&#8943;</span> More</a>
+      <a class="side-item" data-view="grammar" href="#"><span class="side-icon">&#128214;</span> Grammar</a>
     </nav>
     <div class="side-footer">
       <div class="league-mini" id="leagueMini">
@@ -86,6 +87,7 @@
       <div class="practice-grid">
         <div class="practice-card"><div class="pc-icon">&#128293;</div><h3>Daily Practice</h3><p>5 min</p><button class="btn primary" data-action="practice">Start</button></div>
         <div class="practice-card"><div class="pc-icon">&#128218;</div><h3>Review Mistakes</h3><p>10 words</p><button class="btn primary" data-action="practice">Start</button></div>
+        <div class="practice-card"><div class="pc-icon">&#127183;</div><h3>Flashcards</h3><p>Vocabulary</p><button class="btn primary" data-action="flashcards">Start</button></div>
         <div class="practice-card"><div class="pc-icon">&#127908;</div><h3>Pronunciation</h3><p>Speak out loud</p><button class="btn primary" data-action="practice">Start</button></div>
         <div class="practice-card"><div class="pc-icon">&#128172;</div><h3>Stories</h3><p>Read & listen</p><button class="btn primary" data-action="story">Start</button></div>
       </div>
@@ -159,6 +161,11 @@
       <div class="ach-grid" id="achGrid"></div>
     </section>
 
+    <!-- GRAMMAR VIEW -->
+    <section class="view" id="view-grammar">
+      <h2>Grammar Guide</h2>
+      <div class="grammar-list" id="grammarList"></div>
+    </section>
     <!-- MORE VIEW -->
     <section class="view" id="view-more">
       <h2>More</h2>
@@ -168,6 +175,7 @@
         <button class="more-item" data-action="toggleTheme">Toggle dark mode</button>
         <button class="more-item" data-action="toggleMic">Toggle microphone</button>
         <button class="more-item" data-action="export">Export progress</button>
+        <button class="more-item" data-action="import">Import progress</button>
       </div>
     </section>
   </main>
@@ -210,6 +218,18 @@
       <div class="choices" id="storyChoices"></div>
       <div class="feedback" id="storyFeedback"></div>
       <button class="btn primary" id="storyClose" style="margin-top:12px;">Close</button>
+    </div>
+  </div>
+  <!-- Flashcard modal -->
+  <div class="modal" id="flashModal" hidden>
+    <div class="modal-card">
+      <h2 id="flashWord">Hallo</h2>
+      <p class="muted" id="flashMeaning" hidden>Hello</p>
+      <button class="btn ghost" id="flashReveal">Reveal</button>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;">
+        <button class="btn primary" id="flashNext">Next</button>
+        <button class="btn ghost" id="flashClose">Close</button>
+      </div>
     </div>
   </div>
   <!-- Result modal -->

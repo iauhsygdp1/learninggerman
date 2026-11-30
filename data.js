@@ -15,7 +15,7 @@ const COURSE = {
 // arrange: {type:'arrange', prompt, words:[], answer:[...]}  (answer is array of correct order)
 // fill: {type:'fill', prompt, sentence, answer}
 
-const UNITS = [
+let UNITS = [
   {
     id: "u1",
     title: "Unit 1",
@@ -506,6 +506,81 @@ const UNITS = [
   },
 ];
 
+// ---------- Generated 400+ levels ----------
+(function generateLevels(){
+  const topics = [
+    {name:"Greetings", words:[["Hallo","Hello"],["Guten Tag","Good day"],["Tschüss","Bye"],["Danke","Thanks"],["Bitte","Please"],["Guten Morgen","Good morning"],["Gute Nacht","Good night"],["Entschuldigung","Excuse me"]]},
+    {name:"Family", words:[["Mutter","Mother"],["Vater","Father"],["Bruder","Brother"],["Schwester","Sister"],["Sohn","Son"],["Tochter","Daughter"],["Eltern","Parents"],["Kind","Child"]]},
+    {name:"Food", words:[["Apfel","Apple"],["Brot","Bread"],["Käse","Cheese"],["Wasser","Water"],["Kaffee","Coffee"],["Tee","Tea"],["Milch","Milk"],["Saft","Juice"]]},
+    {name:"Animals", words:[["Hund","Dog"],["Katze","Cat"],["Vogel","Bird"],["Fisch","Fish"],["Pferd","Horse"],["Kuh","Cow"],["Schwein","Pig"],["Schaf","Sheep"]]},
+    {name:"Colors", words:[["rot","red"],["blau","blue"],["grün","green"],["gelb","yellow"],["schwarz","black"],["weiß","white"],["grau","gray"],["braun","brown"]]},
+    {name:"Numbers", words:[["eins","one"],["zwei","two"],["drei","three"],["vier","four"],["fünf","five"],["sechs","six"],["sieben","seven"],["acht","eight"]]},
+    {name:"Places", words:[["Flughafen","Airport"],["Bahnhof","Train station"],["Hotel","Hotel"],["Restaurant","Restaurant"],["Schule","School"],["Krankenhaus","Hospital"],["Bank","Bank"],["Post","Post office"]]},
+    {name:"Professions", words:[["Lehrer","Teacher"],["Arzt","Doctor"],["Koch","Cook"],["Polizist","Police officer"],["Ingenieur","Engineer"],["Verkäufer","Salesperson"],["Kellner","Waiter"],["Fahrer","Driver"]]},
+    {name:"Clothing", words:[["Hemd","Shirt"],["Hose","Pants"],["Schuhe","Shoes"],["Jacke","Jacket"],["Mantel","Coat"],["Kleid","Dress"],["Rock","Skirt"],["Pullover","Sweater"]]},
+    {name:"Body", words:[["Kopf","Head"],["Hand","Hand"],["Fuß","Foot"],["Auge","Eye"],["Ohr","Ear"],["Mund","Mouth"],["Nase","Nose"],["Arm","Arm"]]},
+    {name:"Transport", words:[["Auto","Car"],["Bus","Bus"],["Zug","Train"],["Fahrrad","Bicycle"],["Flugzeug","Airplane"],["Schiff","Ship"],["Motorrad","Motorcycle"],["Taxi","Taxi"]]},
+    {name:"Weather", words:[["Sonne","Sun"],["Regen","Rain"],["Schnee","Snow"],["Wind","Wind"],["Wolke","Cloud"],["Sturm","Storm"],["Gewitter","Thunderstorm"],["Nebel","Fog"]]},
+    {name:"House", words:[["Küche","Kitchen"],["Schlafzimmer","Bedroom"],["Wohnzimmer","Living room"],["Bad","Bathroom"],["Tür","Door"],["Fenster","Window"],["Tisch","Table"],["Stuhl","Chair"]]},
+    {name:"Emotions", words:[["glücklich","happy"],["traurig","sad"],["müde","tired"],["wütend","angry"],["nervös","nervous"],["aufgeregt","excited"],["ruhig","calm"],["stolz","proud"]]},
+    {name:"Time", words:[["jetzt","now"],["später","later"],["vorher","before"],["nachher","after"],["immer","always"],["nie","never"],["oft","often"],["manchmal","sometimes"]]},
+    {name:"School", words:[["Buch","Book"],["Heft","Notebook"],["Stift","Pen"],["Lehrer","Teacher"],["Student","Student"],["Klasse","Class"],["Prüfung","Exam"],["Hausaufgabe","Homework"]]},
+    {name:"Shopping", words:[["Euro","Euro"],["Kasse","Cash register"],["Kassenbon","Receipt"],["Tüte","Bag"],["Preis","Price"],["Rabatt","Discount"],["Angebot","Offer"],["Geld","Money"]]},
+    {name:"Directions", words:[["links","left"],["rechts","right"],["geradeaus","straight"],["zurück","back"],["oben","up"],["unten","down"],["hier","here"],["dort","there"]]},
+    {name:"Months", words:[["Januar","January"],["Februar","February"],["März","March"],["April","April"],["Mai","May"],["Juni","June"],["Juli","July"],["August","August"]]},
+    {name:"Days", words:[["Montag","Monday"],["Dienstag","Tuesday"],["Mittwoch","Wednesday"],["Donnerstag","Thursday"],["Freitag","Friday"],["Samstag","Saturday"],["Sonntag","Sunday"],["Woche","Week"]]},
+  ];
+  const colors = ["#58CC02","#1CB0F6","#FF9600","#CE82FF","#FFC800","#FF4B4B","#89E219","#1899D6"];
+  const totalLevels = 400;
+  const lessonsPerUnit = 5;
+  const totalUnits = Math.ceil(totalLevels / lessonsPerUnit);
+  let levelCounter = 16; // continue after u15
+  for(let u=0; u<totalUnits; u++){
+    const unitNum = 16 + u;
+    const topic = topics[u % topics.length];
+    const lessons = [];
+    for(let l=0; l<lessonsPerUnit; l++){
+      if(levelCounter > totalLevels + 15) break;
+      const lessonId = `gen_u${unitNum}_l${l+1}`;
+      const words = topic.words;
+      const w0 = words[l % words.length];
+      const w1 = words[(l+1) % words.length];
+      const w2 = words[(l+2) % words.length];
+      const w3 = words[(l+3) % words.length];
+      const ex = [];
+      // mc word
+      ex.push({type:"mc", prompt:"Select the correct", question:w0[1].toLowerCase(), choices:[w0[0],w1[0],w2[0],w3[0]], answer:w0[0]});
+      // translate
+      ex.push({type:"translate", prompt:"Translate this sentence", source:`I have a ${w0[1].toLowerCase()}`, answer:[`Ich habe ein ${w0[0]}`.toLowerCase(), `ich habe einen ${w0[0]}`.toLowerCase()], hint:""});
+      // listen
+      ex.push({type:"listen", prompt:"Type what you hear", audioText:`Das ist ${w0[0]}`, answer:`das ist ${w0[0]}`.toLowerCase()});
+      // match
+      ex.push({type:"match", prompt:"Match the pairs", pairs:[[w0[0],w0[1]],[w1[0],w1[1]],[w2[0],w2[1]],[w3[0],w3[1]]]});
+      // fill
+      ex.push({type:"fill", prompt:"Complete the sentence", sentence:`Das ist ein ___`, answer:w0[0]});
+      // arrange
+      ex.push({type:"arrange", prompt:"Arrange the words", words:["ist","Das",w0[0]], answer:["Das",w0[0],"ist"].concat([]).slice(0,3)});
+      // speak
+      ex.push({type:"speak", prompt:"Say this out loud", target:`Das ist ${w0[0]}`});
+      // mc meaning
+      ex.push({type:"mc", prompt:"What does this mean?", question:w1[0], choices:[w1[1],w2[1],w3[1],w0[1]], answer:w1[1]});
+      // translate 2
+      ex.push({type:"translate", prompt:"Translate this sentence", source:`The ${w1[1].toLowerCase()} is big`, answer:[`Der ${w1[0]} ist groß`.toLowerCase(), `Die ${w1[0]} ist groß`.toLowerCase()], hint:""});
+      // fill 2
+      ex.push({type:"fill", prompt:"Complete the sentence", sentence:`Ich habe ${w2[1].toLowerCase()}?`, answer:w2[0]});
+      lessons.push({id:lessonId, title:`${topic.name} ${l+1}`, exercises:ex});
+      levelCounter++;
+    }
+    UNITS.push({
+      id:`gen_u${unitNum}`,
+      title:`Unit ${unitNum}`,
+      desc: topic.name,
+      color: colors[unitNum % colors.length],
+      lessons: lessons
+    });
+  }
+})();
+
 // Leaderboard mock data
 const LEADERBOARD = [
   {name:"Emma",xp:1240,avatar:"E"},
@@ -535,13 +610,25 @@ const QUESTS = [
 
 // Shop items
 const SHOP = [
-  {icon:"❤️",name:"Heart Refill",desc:"Refill all hearts",price:350,type:"hearts"},
-  {icon:"❄️",name:"Streak Freeze",desc:"Protect your streak for one day",price:200,type:"freeze"},
-  {icon:"⏸️",name:"Timer Boost",desc:"+15s on timed challenges",price:150,type:"timer"},
-  {icon:"🦉",name:"Duo Outfit",desc:"Super outfit for Duo",price:500,type:"cosmetic"},
-  {icon:"💎",name:"Gem Pack",desc:"+100 gems (demo)",price:0,type:"gems"},
+  {icon:"heart",name:"Heart Refill",desc:"Refill all hearts",price:2000,type:"hearts"},
+  {icon:"freeze",name:"Streak Freeze",desc:"Protect your streak for one day",price:1500,type:"freeze"},
+  {icon:"xp",name:"XP Boost",desc:"+50% XP for 1 hour",price:3000,type:"xpboost"},
+  {icon:"gem",name:"Gem Pack",desc:"+500 gems",price:0,type:"gems"},
+  {icon:"owl",name:"Duo Outfit",desc:"Legendary outfit for Duo",price:5000,type:"cosmetic"},
+  {icon:"skip",name:"Level Skip",desc:"Skip one hard lesson",price:4000,type:"skip"},
+  {icon:"voice",name:"Voice Pack",desc:"New TTS voices",price:2500,type:"voice"},
+  {icon:"gold",name:"Golden Owl",desc:"Premium mascot",price:10000,type:"cosmetic"},
 ];
 
+// Grammar guide
+const GRAMMAR = [
+  {title:"Noun genders", body:"German nouns have three genders: der (masculine), die (feminine), das (neuter). Plural is always die. Learn the article with each noun."},
+  {title:"Verb conjugation", body:"Verbs change by person: ich gehe, du gehst, er/sie/es geht, wir gehen, ihr geht, sie gehen. Regular verbs: stem + ending."},
+  {title:"Word order", body:"In statements, the verb is in second position. In questions, verb comes first. In subordinate clauses, verb goes to the end."},
+  {title:"Cases", body:"German has four cases: nominative (subject), accusative (direct object), dative (indirect object), genitive (possession). Articles change by case."},
+  {title:"Umlauts", body:"ä, ö, ü change the sound. They can also be written ae, oe, ue. ß is a sharp s."},
+  {title:"Plurals", body:"Plural forms vary: -e, -en, -er, -s, or unchanged. Always learn the plural with the noun."},
+];
 // Stories
 const STORIES = [
   {
@@ -570,6 +657,20 @@ const STORIES = [
     question: "Where is the person going?",
     choices: ["To the store","To the cinema","To the park","To school"],
     answer: "To the cinema",
+  },
+  {
+    title: "At the doctor",
+    lines: [
+      {de:"Guten Tag, Herr Doktor.", en:"Good day, doctor."},
+      {de:"Was fehlt Ihnen?", en:"What's wrong?"},
+      {de:"Ich habe Kopfschmerzen.", en:"I have a headache."},
+      {de:"Seit wann?", en:"Since when?"},
+      {de:"Seit gestern.", en:"Since yesterday."},
+      {de:"Ich verschreibe Ihnen Tabletten.", en:"I'll prescribe you pills."},
+    ],
+    question: "What is wrong with the person?",
+    choices: ["Stomach ache","Headache","Fever","Cold"],
+    answer: "Headache",
   },
 ];
 // Placement test questions (increasing difficulty)

@@ -65,6 +65,7 @@ function navigateTo(view){
   if(view==='quests') renderQuests();
   if(view==='shop') renderShop();
   if(view==='profile') renderProfile();
+  if(view==='grammar') renderGrammar();
 }
 $$('.side-item').forEach(item=>{
   item.addEventListener('click', e=>{
@@ -84,6 +85,9 @@ document.addEventListener('click', e=>{
   }
   if(e.target.dataset && e.target.dataset.action==='story'){
     openStory();
+  }
+  if(e.target.dataset && e.target.dataset.action==='flashcards'){
+    openFlashcards();
   }
   if(e.target.dataset && e.target.dataset.action==='practice'){
     // start a random lesson
@@ -115,6 +119,11 @@ document.addEventListener('click', e=>{
   if(e.target.dataset && e.target.dataset.action==='export'){
     const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='progress.json'; a.click();
+  }
+  if(e.target.dataset && e.target.dataset.action==='import'){
+    const inp=document.createElement('input'); inp.type='file'; inp.accept='application/json';
+    inp.onchange=()=>{ const f=inp.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const s=JSON.parse(r.result); Object.assign(state,s); saveState(); location.reload(); }catch(e){ alert('Invalid file'); } }; r.readAsText(f); };
+    inp.click();
   }
 });
 
@@ -733,7 +742,10 @@ function renderShop(){
       state.gems -= item.price;
       if(item.type==='hearts'){ state.hearts = state.maxHearts; }
       if(item.type==='freeze'){ alert('Streak freeze activated!'); }
-      if(item.type==='gems'){ state.gems += 100; }
+      if(item.type==='gems'){ state.gems += 500; }
+      if(item.type==='xpboost'){ alert('XP Boost activated for 1 hour!'); state.xpBoost = true; }
+      if(item.type==='skip'){ alert('Level skip token added!'); state.skips = (state.skips||0)+1; }
+      if(item.type==='voice'){ alert('New voice pack unlocked!'); }
       saveState(); updateTopbar(); renderShop();
     });
     card.appendChild(btn);
@@ -765,7 +777,15 @@ function renderProfile(){
   const ach = $('#achGrid');
   ach.innerHTML='';
   ACHIEVEMENTS.forEach(a=>{
-    const unlocked = a.unlocked || (a.name==='First Lesson' && Object.keys(state.completedLessons).length>0) || (a.name==='100 XP' && state.xp>=100) || (a.name==='3 Day Streak' && state.streak>=3);
+    let unlocked = a.unlocked;
+    if(a.name==='First Lesson') unlocked = Object.keys(state.completedLessons).length>0;
+    if(a.name==='100 XP') unlocked = state.xp>=100;
+    if(a.name==='3 Day Streak') unlocked = state.streak>=3;
+    if(a.name==='5 Lessons') unlocked = Object.keys(state.completedLessons).length>=5;
+    if(a.name==='Perfect Score') unlocked = state.consecCorrect>=10;
+    if(a.name==='Gem Collector') unlocked = state.gems>=1000;
+    if(a.name==='Speaker') unlocked = (state.quests.find(q=>q.title.startsWith('Speak'))?.progress||0)>=5;
+    if(a.name==='Top 10') unlocked = state.xp>=500;
     const card = document.createElement('div'); card.className='ach-card '+(unlocked?'unlocked':'');
     card.innerHTML = `<div class="ach-icon">${a.icon}</div><div class="ach-name">${a.name}</div>`;
     ach.appendChild(card);
@@ -870,10 +890,44 @@ function finishPlacement(){
   saveState();
   $('#placementModal').hidden = true;
   renderPath();
+  showConfetti();
   alert(`Placement complete! You placed into Unit ${level}. Starting there.`);
 }
 document.getElementById('placeNext').addEventListener('click', ()=>{ placeIndex++; renderPlaceQuestion(); });
 document.getElementById('placeFinish').addEventListener('click', finishPlacement);
+
+function renderGrammar(){
+  const list = $('#grammarList');
+  if(!list) return;
+  list.innerHTML='';
+  GRAMMAR.forEach(g=>{
+    const card = document.createElement('div'); card.className='quest-card';
+    card.innerHTML = `<div class="quest-info"><div class="quest-title">${g.title}</div><div class="quest-desc">${g.body}</div></div>`;
+    list.appendChild(card);
+  });
+}
+const FLASHCARDS = [
+  {de:"Hallo",en:"Hello"},{de:"Danke",en:"Thanks"},{de:"Bitte",en:"Please"},{de:"Guten Morgen",en:"Good morning"},
+  {de:"Apfel",en:"Apple"},{de:"Brot",en:"Bread"},{de:"Wasser",en:"Water"},{de:"Käse",en:"Cheese"},
+  {de:"Mutter",en:"Mother"},{de:"Vater",en:"Father"},{de:"Bruder",en:"Brother"},{de:"Schwester",en:"Sister"},
+  {de:"Hund",en:"Dog"},{de:"Katze",en:"Cat"},{de:"Haus",en:"House"},{de:"Auto",en:"Car"},
+  {de:"Buch",en:"Book"},{de:"Schule",en:"School"},{de:"glücklich",en:"happy"},{de:"traurig",en:"sad"},
+];
+let flashIndex = 0;
+function openFlashcards(){
+  flashIndex = Math.floor(Math.random()*FLASHCARDS.length);
+  showFlashcard();
+  $('#flashModal').hidden = false;
+}
+function showFlashcard(){
+  const c = FLASHCARDS[flashIndex];
+  $('#flashWord').textContent = c.de;
+  const m = $('#flashMeaning'); m.textContent = c.en; m.hidden = true;
+  speak(c.de);
+}
+$('#flashReveal').addEventListener('click', ()=>{ $('#flashMeaning').hidden = false; });
+$('#flashNext').addEventListener('click', ()=>{ flashIndex = (flashIndex+1)%FLASHCARDS.length; showFlashcard(); });
+$('#flashClose').addEventListener('click', ()=>{ $('#flashModal').hidden = true; });
 
 // ---------- Init ----------
 function init(){
@@ -929,47 +983,52 @@ document.addEventListener('keydown', e=>{
     if(cb && !cb.hidden && !cb.disabled) cb.click();
     else if(cn && !cn.hidden) cn.click();
   }
+  // number keys for choices
+  if(/^[1-4]$/.test(e.key)){
+    const choices = document.querySelectorAll('.choice:not(.disabled)');
+    const idx = parseInt(e.key)-1;
+    if(choices[idx]) choices[idx].click();
+  }
 });
-// ---------- VFX background ----------
+// ---------- VFX background (aurora) ----------
 function initBg(){
   const canvas = document.getElementById('bgCanvas');
   if(!canvas) return;
   const ctx = canvas.getContext('2d');
-  let w, h, particles=[];
+  let w, h, t=0;
   function resize(){ w=canvas.width=window.innerWidth; h=canvas.height=window.innerHeight; }
   resize(); window.addEventListener('resize', resize);
-  for(let i=0;i<60;i++) particles.push({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,r:Math.random()*2+1,hue:100+Math.random()*40});
+  // crosshair follow
+  const ch = document.createElement('div');
+  ch.style.cssText='position:fixed;width:16px;height:16px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;';
+  document.body.appendChild(ch);
+  window.addEventListener('mousemove', e=>{ ch.style.left=e.clientX+'px'; ch.style.top=e.clientY+'px'; });
   function draw(){
-    ctx.clearRect(0,0,w,h);
-    // gradient
-    const g = ctx.createLinearGradient(0,0,w,h);
-    g.addColorStop(0,'#e8f5e9'); g.addColorStop(1,'#f1f8e9');
-    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
-    particles.forEach(p=>{
-      p.x+=p.vx; p.y+=p.vy;
-      if(p.x<0||p.x>w) p.vx*=-1;
-      if(p.y<0||p.y>h) p.vy*=-1;
-      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-      ctx.fillStyle=`hsla(${p.hue},60%,60%,0.35)`; ctx.fill();
-    });
-    // connect
-    for(let i=0;i<particles.length;i++){
-      for(let j=i+1;j<particles.length;j++){
-        const dx=particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y;
-        const d=Math.sqrt(dx*dx+dy*dy);
-        if(d<120){ ctx.strokeStyle=`rgba(88,204,2,${0.15*(1-d/120)})`; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(particles[i].x,particles[i].y); ctx.lineTo(particles[j].x,particles[j].y); ctx.stroke(); }
+    t+=0.005;
+    ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
+    // radial glow
+    const rg = ctx.createRadialGradient(w*0.3,h*0.3,0,w*0.3,h*0.3,w*0.6);
+    rg.addColorStop(0,'rgba(255,255,255,0.06)'); rg.addColorStop(1,'transparent');
+    ctx.fillStyle=rg; ctx.fillRect(0,0,w,h);
+    // aurora bands
+    for(let i=0;i<3;i++){
+      ctx.beginPath();
+      ctx.moveTo(0,h);
+      for(let x=0;x<=w;x+=10){
+        const y = h*0.3 + Math.sin(x*0.003 + t + i)*60 + i*40 + Math.sin(t*0.5+i)*20;
+        ctx.lineTo(x,y);
       }
+      ctx.lineTo(w,h); ctx.closePath();
+      const grad = ctx.createLinearGradient(0,0,w,0);
+      const alpha = 0.08 + i*0.03;
+      grad.addColorStop(0,`rgba(255,255,255,${alpha})`);
+      grad.addColorStop(0.5,`rgba(200,200,200,${alpha*0.5})`);
+      grad.addColorStop(1,`rgba(255,255,255,${alpha})`);
+      ctx.fillStyle=grad; ctx.fill();
     }
     requestAnimationFrame(draw);
   }
   draw();
-  // mouse reactivity
-  window.addEventListener('mousemove', e=>{
-    particles.forEach(p=>{
-      const dx=p.x-e.clientX, dy=p.y-e.clientY; const d=Math.sqrt(dx*dx+dy*dy);
-      if(d<100){ p.vx += dx/d*0.05; p.vy += dy/d*0.05; }
-    });
-  });
 }
 const tips = [
   "Practice every day to keep your streak!",

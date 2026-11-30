@@ -9,6 +9,7 @@ let state = loadState() || {
   hearts: 9999,
   maxHearts: 9999,
   streak: 0,
+  bestStreak: 0,
   lastPlayDate: null,
   dailyXp: 0,
   dailyDate: null,
@@ -284,6 +285,7 @@ function updateStreak(){
     if(state.lastPlayDate === yesterday){ state.streak += 1; }
     else { if(state.lastPlayDate!==null) state.streak = 0; state.streak = Math.max(1, state.streak); }
     state.lastPlayDate = today;
+    if(state.streak > (state.bestStreak||0)) state.bestStreak = state.streak;
     if([7,30,100,365].includes(state.streak)){ showConfetti(); alert('Streak milestone: '+state.streak+' days! 🔥'); }
   }
   if(state.dailyDate !== today){ state.dailyXp = 0; state.dailyDate = today; }

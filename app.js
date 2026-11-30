@@ -74,7 +74,7 @@ function navigateTo(view){
   if(view==='grammar') renderGrammar();
   if(view==='chat') renderChat();
   if(view==='dict') renderDict();
-  injectLeylaQuotes();
+  injectMotivationQuotes();
   saveResumeState({view});
 }
 $$('.side-item').forEach(item=>{
@@ -215,6 +215,12 @@ function renderPath(){
       label.className='path-label';
       label.textContent = lesson.title;
       node.appendChild(label);
+      const bubble = document.createElement('div');
+      const side = (uIdx + lIdx) % 2 === 0 ? 'left' : 'right';
+      bubble.className = 'path-bubble ' + side;
+      const msg = MOTIVATION_QUOTES[(uIdx*7 + lIdx) % MOTIVATION_QUOTES.length];
+      bubble.textContent = msg;
+      node.appendChild(bubble);
       container.appendChild(node);
       if(lIdx < unit.lessons.length-1){
         const ln = document.createElement('div'); ln.className='path-line'; container.appendChild(ln);
@@ -1116,7 +1122,7 @@ function startApp(){
   }
   updateTopbar();
   renderPath();
-  injectLeylaQuotes();
+  injectMotivationQuotes();
   // voices load
   if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = ()=>{}; }
   // streak check on load
@@ -1146,39 +1152,44 @@ function startApp(){
 }
 
 
-const LEYLA_QUOTES = [
-  "For Leyla — every word you learn is a little closer to your dreams. \u2764\ufe0f",
-  "Leyla, you\u2019re doing amazing. One German word at a time!",
-  "Proud of you, Leyla. Keep going \u2014 you\u2019ve got this!",
-  "F\u00fcr Leyla: small steps every day become big progress.",
-  "Leyla, learning a language is brave. I believe in you.",
-  "Every lesson you finish is a win, Leyla. So proud of you!",
-  "Hey Leyla, your future self will thank you for studying today.",
-  "Leyla, you make learning beautiful. Keep shining!",
-  "F\u00fcr meine Leyla \u2014 du schaffst das! (You can do this!)",
-  "Leyla, even 5 minutes of practice matters. I\u2019m cheering for you."
+const MOTIVATION_QUOTES = [
+  "You\u2019ve got this! One word at a time.",
+  "Small steps = big progress.",
+  "Keep going \u2014 you\u2019re doing great!",
+  "Every lesson makes you stronger.",
+  "Nice momentum! Keep it up.",
+  "Learning German? You\u2019re crushing it.",
+  "Consistency beats perfection.",
+  "Your brain is leveling up!",
+  "One more lesson \u2014 you can do it!",
+  "Proud progress. Keep rolling!",
+  "Mistakes mean you\u2019re learning.",
+  "Stay curious, keep practicing.",
+  "You\u2019re closer than you think.",
+  "Great effort! Let\u2019s go!",
+  "Focus, breathe, learn.",
+  "You\u2019re building a real skill."
 ];
-function leylaQuoteHTML(i){
-  const q = LEYLA_QUOTES[i % LEYLA_QUOTES.length];
-  return `<div class="leyla-quote"><span class="leyla-heart">\u2764</span><span>${q}</span></div>`;
+function motivationQuoteHTML(i){
+  const q = MOTIVATION_QUOTES[i % MOTIVATION_QUOTES.length];
+  return `<div class="motivation-quote"><span class="mq-dot"></span><span>${q}</span></div>`;
 }
-function injectLeylaQuotes(){
-  document.querySelectorAll('.leyla-quote-dynamic').forEach(e=>e.remove());
+function injectMotivationQuotes(){
+  document.querySelectorAll('.motivation-quote-dynamic').forEach(e=>e.remove());
   const targets = [
-    {sel:'#view-learn .path-container', idx:0, pos:'afterend'},
-    {sel:'#view-learn .daily-goal', idx:1, pos:'afterend'},
-    {sel:'#view-learn .wotd', idx:2, pos:'afterend'},
-    {sel:'#view-practice .view-title', idx:3, pos:'afterend'},
-    {sel:'#view-profile .stats-grid', idx:4, pos:'afterend'},
-    {sel:'#view-quests .view-title', idx:5, pos:'afterend'},
-    {sel:'#view-shop .view-title', idx:6, pos:'afterend'},
+    {sel:'#view-learn .daily-goal', idx:0, pos:'afterend'},
+    {sel:'#view-learn .wotd', idx:1, pos:'afterend'},
+    {sel:'#view-practice .view-title', idx:2, pos:'afterend'},
+    {sel:'#view-profile .stats-grid', idx:3, pos:'afterend'},
+    {sel:'#view-quests .view-title', idx:4, pos:'afterend'},
+    {sel:'#view-shop .view-title', idx:5, pos:'afterend'},
   ];
   targets.forEach(t=>{
     const el=document.querySelector(t.sel);
     if(!el) return;
     const d=document.createElement('div');
-    d.className='leyla-quote-dynamic';
-    d.innerHTML=leylaQuoteHTML(t.idx);
+    d.className='motivation-quote-dynamic';
+    d.innerHTML=motivationQuoteHTML(t.idx);
     el.insertAdjacentElement(t.pos,d);
   });
 }

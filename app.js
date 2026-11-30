@@ -175,10 +175,14 @@ function renderPath(){
     if(next){ cta.hidden=false; btn.onclick=()=>startLesson(next); }
     else { cta.hidden=true; }
   }
+  let pathIdx = 0;
+  const offsets = [0, 55, 85, 55, 0, -55, -85, -55];
   UNITS.forEach((unit,uIdx)=>{
-    // unit header node
+    const unitOff = offsets[pathIdx % offsets.length];
     const unitNode = document.createElement('div');
     unitNode.className='path-node';
+    unitNode.style.setProperty('--xoff', unitOff+'px');
+    unitNode.style.transform = `translateX(${unitOff}px)`;
     const uc = document.createElement('div');
     uc.className='path-circle unit';
     uc.textContent = 'Unit '+(uIdx+1);
@@ -189,15 +193,24 @@ function renderPath(){
     ul.textContent = unit.desc;
     unitNode.appendChild(ul);
     const ub = document.createElement('div');
-    ub.className = 'path-bubble ' + (uIdx % 2 === 0 ? 'left' : 'right') + ' unit-bubble';
+    const ubSide = unitOff >= 0 ? 'left' : 'right';
+    ub.className = 'path-bubble ' + ubSide + ' unit-bubble';
     ub.textContent = MOTIVATION_QUOTES[uIdx % MOTIVATION_QUOTES.length];
     unitNode.appendChild(ub);
     container.appendChild(unitNode);
-    const line = document.createElement('div'); line.className='path-line'; container.appendChild(line);
+    const line = document.createElement('div'); line.className='path-line';
+    const nextOff = offsets[(pathIdx+1) % offsets.length];
+    line.style.setProperty('--from', unitOff+'px'); line.style.setProperty('--to', nextOff+'px');
+    line.style.transform = `translateX(${(unitOff+nextOff)/2}px) rotate(${(nextOff-unitOff)*0.15}deg)`;
+    container.appendChild(line);
+    pathIdx++;
 
     unit.lessons.forEach((lesson,lIdx)=>{
+      const off = offsets[pathIdx % offsets.length];
       const node = document.createElement('div');
       node.className='path-node';
+      node.style.setProperty('--xoff', off+'px');
+      node.style.transform = `translateX(${off}px)`;
       const circle = document.createElement('div');
       circle.className='path-circle';
       const unlocked = isLessonUnlocked(lesson);
@@ -219,18 +232,26 @@ function renderPath(){
       label.textContent = lesson.title;
       node.appendChild(label);
       const bubble = document.createElement('div');
-      const side = (uIdx + lIdx) % 2 === 0 ? 'left' : 'right';
+      const side = off >= 0 ? 'left' : 'right';
       bubble.className = 'path-bubble ' + side;
       const msg = MOTIVATION_QUOTES[(uIdx*7 + lIdx) % MOTIVATION_QUOTES.length];
       bubble.textContent = msg;
       node.appendChild(bubble);
       container.appendChild(node);
       if(lIdx < unit.lessons.length-1){
-        const ln = document.createElement('div'); ln.className='path-line'; container.appendChild(ln);
+        const ln = document.createElement('div'); ln.className='path-line';
+        const nOff = offsets[(pathIdx+1) % offsets.length];
+        ln.style.transform = `translateX(${(off+nOff)/2}px) rotate(${(nOff-off)*0.15}deg)`;
+        container.appendChild(ln);
       }
+      pathIdx++;
     });
     if(uIdx < UNITS.length-1){
-      const ln = document.createElement('div'); ln.className='path-line'; container.appendChild(ln);
+      const ln = document.createElement('div'); ln.className='path-line';
+      const cur = offsets[(pathIdx-1+offsets.length)%offsets.length];
+      const nxt = offsets[pathIdx % offsets.length];
+      ln.style.transform = `translateX(${(cur+nxt)/2}px) rotate(${(nxt-cur)*0.15}deg)`;
+      container.appendChild(ln);
     }
   });
 }

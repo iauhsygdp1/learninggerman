@@ -100,7 +100,7 @@ body::before{content:'';position:fixed;width:14px;height:14px;border:1px solid #
 .path-circle.unit{width:96px;height:96px;background:linear-gradient(135deg,var(--purple),#9b4dff);font-size:14px;font-family:var(--font-display);}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 .path-label{margin-top:6px;font-weight:600;font-size:12px;color:var(--text-dim);text-align:center;max-width:140px;}
-.path-line{width:2px;height:40px;background:linear-gradient(180deg,var(--border-glow),transparent);margin:0 auto;}
+.path-line{width:4px;height:44px;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(28,176,246,.18),rgba(255,255,255,.08));margin:0 auto;border-radius:4px;box-shadow:0 0 8px rgba(28,176,246,.15);transform-origin:center;}
 
 /* Practice */
 .practice-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:16px;}
@@ -315,13 +315,13 @@ button:active,.choice:active,.path-circle:active,.practice-card:active,.shop-ite
   box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;z-index:2;
   transform:translateY(-50%); animation:bubbleFloat 3.6s ease-in-out infinite;
 }
-.path-bubble.unit-bubble{max-width:170px;font-size:11px;background:rgba(28,176,246,.12);border-color:rgba(28,176,246,.28);color:#f2faff;}
+.path-bubble.unit-bubble{max-width:175px;font-size:11.5px;background:rgba(28,176,246,.16);border-color:rgba(28,176,246,.34);color:#f4fbff;}
 .path-bubble.left{right:calc(100% + 16px); transform-origin:right center;}
 .path-bubble.right{left:calc(100% + 16px); transform-origin:left center;}
-.path-bubble::after{content:'';position:absolute;top:50%;width:9px;height:9px;background:inherit;border-left:1px solid rgba(255,255,255,.14);border-bottom:1px solid rgba(255,255,255,.14);}
+.path-bubble::after{content:'';position:absolute;top:50%;width:9px;height:9px;background:inherit;border-left:1.5px solid rgba(255,255,255,.18);border-bottom:1.5px solid rgba(255,255,255,.18);}
 .path-bubble.left::after{right:-5px;transform:translateY(-50%) rotate(225deg);}
 .path-bubble.right::after{left:-5px;transform:translateY(-50%) rotate(45deg);}
-.path-bubble.unit-bubble::after{border-color:rgba(28,176,246,.28);}
+.path-bubble.unit-bubble::after{border-color:rgba(28,176,246,.34);}
 .path-bubble.left{animation-name:bubbleFloatLeft;}
 .path-bubble.right{animation-name:bubbleFloatRight;}
 @keyframes bubbleFloatLeft{0%,100%{transform:translateY(-50%) translateX(0)}50%{transform:translateY(calc(-50% - 4px)) translateX(-2px)}}
@@ -330,9 +330,10 @@ button:active,.choice:active,.path-circle:active,.practice-card:active,.shop-ite
 @media (max-width:768px){.path-container{padding:0 120px 80px;}.path-bubble{max-width:105px;font-size:9.5px;}.path-bubble.left{right:calc(100% + 8px);}.path-bubble.right{left:calc(100% + 8px);}}
 @media (max-width:520px){
   .path-container{padding:0 8px 80px;}
-  .path-bubble,.path-bubble.left,.path-bubble.right{position:static;max-width:220px;margin-top:6px;font-size:10px;display:block;animation:bubbleFloatMobile 3.4s ease-in-out infinite;transform:none;}
+  .path-node{transform:none !important;display:flex;flex-direction:column;align-items:center;}
+  .path-line{transform:none !important;}
+  .path-bubble,.path-bubble.left,.path-bubble.right{position:static;max-width:230px;margin-top:6px;font-size:10.5px;display:block;animation:bubbleFloatMobile 3.4s ease-in-out infinite;transform:none !important;}
   .path-bubble::after{display:none;}
-  .path-node{display:flex;flex-direction:column;align-items:center;}
   @keyframes bubbleFloatMobile{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 }
 

@@ -74,6 +74,7 @@ function navigateTo(view){
   if(view==='grammar') renderGrammar();
   if(view==='chat') renderChat();
   if(view==='dict') renderDict();
+  injectLeylaQuotes();
   saveResumeState({view});
 }
 $$('.side-item').forEach(item=>{
@@ -615,20 +616,32 @@ $('#checkBtn').addEventListener('click', ()=>{
       const sq = state.quests.find(q=>q.title.startsWith('Speak'));
       if(sq){ sq.progress=Math.min(sq.total,sq.progress+1); if(sq.progress>=sq.total){ state.gems+=sq.reward; } }
     }
-    // track consecutive correct for leaderboard comments
     state.consecCorrect = (state.consecCorrect||0)+1;
     if(state.consecCorrect===3 || state.consecCorrect===5 || state.consecCorrect===10){
       showEncouragement(state.consecCorrect);
     }
-    showFeedback(true);
+    showFeedback(true, getCorrectAnswer(ex));
     $('#checkBtn').disabled = true;
     $('#checkBtn').hidden = true;
     $('#retryBtn').hidden = true;
     $('#continueBtn').hidden = false;
   } else {
     state.consecCorrect = 0;
-    // infinite lives: no heart loss
-    showFeedback(false, getCorrectAnswer(ex));
+    const ans = getCorrectAnswer(ex);
+    state.mistakes = state.mistakes || [];
+    state.mistakes.push({prompt: ex.prompt||ex.sentence||ex.word||ex.target||'', answer: ans, ts: Date.now()});
+    if(state.mistakes.length>50) state.mistakes = state.mistakes.slice(-50);
+    saveState();
+    if(!ex._requeued && currentLesson){
+      const copy = JSON.parse(JSON.stringify(ex));
+      copy._requeued = true;
+      copy.prompt = (copy.prompt||'') + ' (practice again)';
+      const insertAt = Math.min(currentLesson.exercises.length, exIndex + 2 + Math.floor(Math.random()*2));
+      currentLesson.exercises.splice(insertAt, 0, copy);
+      lessonTotal = currentLesson.exercises.length;
+      updateLessonProgress();
+    }
+    showFeedback(false, ans);
     $('#checkBtn').disabled = true;
     $('#checkBtn').hidden = true;
     $('#continueBtn').hidden = true;
@@ -899,7 +912,8 @@ function renderPlaceQuestion(){
   const q = placeQuestions[placeIndex];
   $('#placeQuestion').innerHTML = `<div class="word-card" style="font-size:18px;">${q.q}</div>`;
   const choices = $('#placeChoices'); choices.innerHTML='';
-  q.choices.forEach(c=>{
+  const shuffledChoices = [...q.choices].sort(()=>Math.random()-0.5);
+  shuffledChoices.forEach(c=>{
     const btn = document.createElement('button'); btn.className='choice'; btn.textContent=c;
     btn.addEventListener('click', ()=>{
       $$('.choice',choices).forEach(b=>b.classList.add('disabled'));
@@ -1102,6 +1116,7 @@ function startApp(){
   }
   updateTopbar();
   renderPath();
+  injectLeylaQuotes();
   // voices load
   if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = ()=>{}; }
   // streak check on load
@@ -1122,14 +1137,6 @@ function startApp(){
   document.getElementById('wotdWord').textContent = w.de;
   document.getElementById('wotdMeaning').textContent = w.en;
   document.getElementById('wotdSpeak').onclick = ()=>speak(w.de);
-  // ticker rotation
-  const words = ["Hallo","Danke","Bitte","Tsch\u00fcss","Guten Morgen"];
-  let wI = 0;
-  setInterval(()=>{
-    wI = (wI+1)%words.length;
-    const el = document.getElementById('tickerText');
-    if(el) el.textContent = '\u{1F989} Review: ' + words[wI];
-  }, 3000);
 
   // resume prompt or placement
   const resumed = showResumePrompt();
@@ -1138,6 +1145,43 @@ function startApp(){
   }
 }
 
+
+const LEYLA_QUOTES = [
+  "For Leyla — every word you learn is a little closer to your dreams. \u2764\ufe0f",
+  "Leyla, you\u2019re doing amazing. One German word at a time!",
+  "Proud of you, Leyla. Keep going \u2014 you\u2019ve got this!",
+  "F\u00fcr Leyla: small steps every day become big progress.",
+  "Leyla, learning a language is brave. I believe in you.",
+  "Every lesson you finish is a win, Leyla. So proud of you!",
+  "Hey Leyla, your future self will thank you for studying today.",
+  "Leyla, you make learning beautiful. Keep shining!",
+  "F\u00fcr meine Leyla \u2014 du schaffst das! (You can do this!)",
+  "Leyla, even 5 minutes of practice matters. I\u2019m cheering for you."
+];
+function leylaQuoteHTML(i){
+  const q = LEYLA_QUOTES[i % LEYLA_QUOTES.length];
+  return `<div class="leyla-quote"><span class="leyla-heart">\u2764</span><span>${q}</span></div>`;
+}
+function injectLeylaQuotes(){
+  document.querySelectorAll('.leyla-quote-dynamic').forEach(e=>e.remove());
+  const targets = [
+    {sel:'#view-learn .path-container', idx:0, pos:'afterend'},
+    {sel:'#view-learn .daily-goal', idx:1, pos:'afterend'},
+    {sel:'#view-learn .wotd', idx:2, pos:'afterend'},
+    {sel:'#view-practice .view-title', idx:3, pos:'afterend'},
+    {sel:'#view-profile .stats-grid', idx:4, pos:'afterend'},
+    {sel:'#view-quests .view-title', idx:5, pos:'afterend'},
+    {sel:'#view-shop .view-title', idx:6, pos:'afterend'},
+  ];
+  targets.forEach(t=>{
+    const el=document.querySelector(t.sel);
+    if(!el) return;
+    const d=document.createElement('div');
+    d.className='leyla-quote-dynamic';
+    d.innerHTML=leylaQuoteHTML(t.idx);
+    el.insertAdjacentElement(t.pos,d);
+  });
+}
 function init(){
   if(sessionStorage.getItem('dg_auth') === '1'){ startApp(); }
   else { showPasswordGate(startApp); }
@@ -1173,34 +1217,43 @@ function initBg(){
   let w, h, t=0;
   function resize(){ w=canvas.width=window.innerWidth; h=canvas.height=window.innerHeight; }
   resize(); window.addEventListener('resize', resize);
-  // crosshair follow
   const ch = document.createElement('div');
-  ch.style.cssText='position:fixed;width:16px;height:16px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;';
+  ch.style.cssText='position:fixed;width:16px;height:16px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;transition:left .03s linear,top .03s linear;';
   document.body.appendChild(ch);
   window.addEventListener('mousemove', e=>{ ch.style.left=e.clientX+'px'; ch.style.top=e.clientY+'px'; });
+  const orbs = Array.from({length:7},(_,i)=>({x:Math.random(),y:Math.random(),r:0.18+Math.random()*0.25,dx:(Math.random()-0.5)*0.00035,dy:(Math.random()-0.5)*0.00035,hue:[205,220,260,190,230,210,245][i%7],a:0.05+Math.random()*0.05}));
+  const stars = Array.from({length:55},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.6+0.2,p:Math.random()*Math.PI*2,s:0.004+Math.random()*0.01}));
   function draw(){
-    t+=0.005;
+    t+=0.008;
     ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
-    // radial glow
-    const rg = ctx.createRadialGradient(w*0.3,h*0.3,0,w*0.3,h*0.3,w*0.6);
-    rg.addColorStop(0,'rgba(255,255,255,0.06)'); rg.addColorStop(1,'transparent');
+    const rg = ctx.createRadialGradient(w*0.3,h*0.25,0,w*0.5,h*0.5,w*0.8);
+    rg.addColorStop(0,'rgba(40,80,160,0.12)'); rg.addColorStop(0.5,'rgba(80,20,120,0.06)'); rg.addColorStop(1,'transparent');
     ctx.fillStyle=rg; ctx.fillRect(0,0,w,h);
-    // aurora bands
-    for(let i=0;i<3;i++){
-      ctx.beginPath();
-      ctx.moveTo(0,h);
-      for(let x=0;x<=w;x+=10){
-        const y = h*0.3 + Math.sin(x*0.003 + t + i)*60 + i*40 + Math.sin(t*0.5+i)*20;
+    orbs.forEach((o,i)=>{
+      o.x+=o.dx+Math.sin(t+i)*0.00015; o.y+=o.dy+Math.cos(t*0.8+i)*0.00015;
+      if(o.x<-0.2) o.x=1.2; if(o.x>1.2) o.x=-0.2; if(o.y<-0.2) o.y=1.2; if(o.y>1.2) o.y=-0.2;
+      const gx=o.x*w, gy=o.y*h, gr=o.r*Math.max(w,h);
+      const g=ctx.createRadialGradient(gx,gy,0,gx,gy,gr);
+      g.addColorStop(0,`hsla(${o.hue},80%,60%,${o.a})`);
+      g.addColorStop(0.6,`hsla(${o.hue},70%,50%,${o.a*0.35})`);
+      g.addColorStop(1,'transparent');
+      ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+    });
+    for(let i=0;i<4;i++){
+      ctx.beginPath(); ctx.moveTo(0,h);
+      for(let x=0;x<=w;x+=12){
+        const y = h*(0.28+i*0.08) + Math.sin(x*0.0025 + t*0.9 + i)*70 + Math.sin(x*0.001+t*0.4+i*2)*30;
         ctx.lineTo(x,y);
       }
       ctx.lineTo(w,h); ctx.closePath();
       const grad = ctx.createLinearGradient(0,0,w,0);
-      const alpha = 0.08 + i*0.03;
-      grad.addColorStop(0,`rgba(255,255,255,${alpha})`);
-      grad.addColorStop(0.5,`rgba(200,200,200,${alpha*0.5})`);
-      grad.addColorStop(1,`rgba(255,255,255,${alpha})`);
+      const alpha = 0.05 + i*0.02;
+      grad.addColorStop(0,`hsla(${200+i*20},70%,60%,${alpha})`);
+      grad.addColorStop(0.5,`hsla(${220+i*15},60%,70%,${alpha*0.7})`);
+      grad.addColorStop(1,`hsla(${200+i*20},70%,60%,${alpha})`);
       ctx.fillStyle=grad; ctx.fill();
     }
+    stars.forEach(st=>{ st.p+=st.s; const a=0.2+Math.sin(st.p)*0.35; ctx.beginPath(); ctx.arc(st.x*w,st.y*h,st.r,0,Math.PI*2); ctx.fillStyle=`rgba(190,225,255,${Math.max(0,a)})`; ctx.fill(); });
     requestAnimationFrame(draw);
   }
   draw();

@@ -26,7 +26,7 @@
   --font-mono:'Roboto Mono','JetBrains Mono',monospace;
 }
 *{box-sizing:border-box;margin:0;padding:0;}
-html,body{height:100%;font-family:var(--font-main);color:var(--text);background:var(--bg);cursor:none;}
+html,body{height:100%;font-family:var(--font-main);color:var(--text);background:var(--bg);cursor:none;}html{scroll-behavior:smooth;}
 body{overflow:hidden;}
 a{text-decoration:none;color:inherit;}
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:var(--text);}
@@ -35,7 +35,7 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:var(
 body::before{content:'';position:fixed;width:14px;height:14px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;}
 @media (max-width:768px){ body{cursor:auto;} body::before{display:none;} }
 
-#app{display:grid;grid-template-rows:64px 1fr;grid-template-columns:260px 1fr;height:calc(100vh - 34px);margin-top:34px;position:relative;z-index:2;}
+#app{display:grid;grid-template-rows:64px 1fr;grid-template-columns:260px 1fr;height:100vh;position:relative;z-index:2;}
 
 /* Topbar */
 .topbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:rgba(0,0,0,.6);backdrop-filter:var(--blur);border-bottom:1px solid var(--border);z-index:10;}
@@ -287,9 +287,6 @@ body::before{content:'';position:fixed;width:14px;height:14px;border:1px solid #
 
 /* Aurora background */
 #bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
-.ticker{position:fixed;top:0;left:0;right:0;z-index:50;height:34px;background:rgba(0,0,0,.75);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;overflow:hidden;}
-.ticker span{white-space:nowrap;animation:tickerScroll 18s linear infinite;color:var(--text-dim);font-weight:600;font-size:13px;font-family:var(--font-mono);}
-@keyframes tickerScroll{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
 
 /* Duo fab */
 .duo-fab{position:fixed;bottom:20px;right:20px;z-index:50;cursor:pointer;}
@@ -298,3 +295,18 @@ body::before{content:'';position:fixed;width:14px;height:14px;border:1px solid #
 
 /* Crosshair follow */
 body::before{left:0;top:0;}
+
+/* Smoothness */
+*{-webkit-tap-highlight-color:transparent;}
+.main,.sidebar,.lesson-body,.modal-card,.chat-box{scroll-behavior:smooth;-webkit-overflow-scrolling:touch;}
+button,.choice,.path-circle,.practice-card,.shop-item,.side-item,.course-btn,.match-item,.tile,.word-bank-tile,.btn{
+  transition:transform .15s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease,color .2s ease,opacity .2s ease;
+}
+button:active,.choice:active,.path-circle:active,.practice-card:active,.shop-item:active,.match-item:active,.tile:active{transform:scale(0.97);}
+.view{animation:fadeIn .25s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* Leyla quotes */
+.leyla-quote-dynamic{max-width:620px;margin:18px auto;padding:0 4px;}
+.leyla-quote{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.06),rgba(28,176,246,.08));border:1px solid rgba(255,255,255,.12);color:var(--text-dim);font-size:14px;line-height:1.5;backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.25);}
+.leyla-heart{color:#ff7eb3;font-size:16px;line-height:1.2;filter:drop-shadow(0 0 6px rgba(255,126,179,.45));}

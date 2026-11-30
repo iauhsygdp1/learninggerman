@@ -286,7 +286,7 @@ body::before{content:'';position:fixed;width:14px;height:14px;border:1px solid #
 }
 
 /* Aurora background */
-#bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+#bgCanvas{position:fixed;inset:0;z-index:0 !important;pointer-events:none;background:#050506;}
 
 /* Duo fab */
 .duo-fab{position:fixed;bottom:20px;right:20px;z-index:50;cursor:pointer;}

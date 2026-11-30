@@ -1231,227 +1231,149 @@ function initBg(){
   const ctx = canvas.getContext('2d');
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = window.innerWidth < 768;
-  let w=0,h=0,t=0,raf=0;
+  let w=0,h=0,t=0,raf=0,last=performance.now();
   let mouse = {x:-9999,y:-9999,active:false};
 
-  // crosshair
   const ch = document.createElement('div');
-  ch.style.cssText='position:fixed;width:16px;height:16px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;transition:left .03s linear,top .03s linear;';
+  ch.style.cssText='position:fixed;width:16px;height:16px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;';
   document.body.appendChild(ch);
   window.addEventListener('mousemove', e=>{ mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; ch.style.left=e.clientX+'px'; ch.style.top=e.clientY+'px'; });
   window.addEventListener('mouseleave', ()=>{ mouse.active=false; mouse.x=-9999; mouse.y=-9999; });
 
-  const cell = mobile ? 22 : 18;
+  const cell = mobile ? 24 : 20;
   const chars = ['.',':','x'];
-  let cols=0, rows=0, grid=[];
+  let cols=0, rows=0;
+  let asciiCanvas=document.createElement('canvas'), asciiCtx=asciiCanvas.getContext('2d');
+
   const waves = Array.from({length: mobile?4:5}, (_,i)=>({
     base: 0.18 + i*0.15,
-    amp: (mobile?18:26) + i*(mobile?4:6),
+    amp: (mobile?16:24) + i*(mobile?4:6),
     freq: 0.0022 + i*0.00055,
     speed: 0.35 + i*0.12,
-    phase: Math.random()*Math.PI*2,
-    alpha: 0.08 - i*0.008
+    phase: Math.random()*Math.PI*2
   }));
 
   const packets = [];
-  const packetCount = mobile ? 5 : 9;
-  for(let i=0;i<packetCount;i++){
-    packets.push({line:i%waves.length,x:Math.random(),speed:0.00035+Math.random()*0.00045,hop:null,size:1.6+Math.random()*1.2});
-  }
+  const packetCount = mobile ? 4 : 8;
+  for(let i=0;i<packetCount;i++) packets.push({line:i%waves.length,x:Math.random(),speed:0.00035+Math.random()*0.00045,hop:null,size:1.5+Math.random()*1.1,renderX:0,renderY:0});
 
-  const stars = Array.from({length: mobile?28:55}, ()=>({
-    x:Math.random(), y:Math.random(), r:Math.random()*1.6+0.3, a:0.15+Math.random()*0.35, tw:Math.random()*Math.PI*2, sp:0.003+Math.random()*0.008
-  }));
+  const stars = Array.from({length: mobile?24:45}, ()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.5+0.3,a:0.15+Math.random()*0.35,tw:Math.random()*Math.PI*2,sp:0.003+Math.random()*0.008}));
+  const comets = Array.from({length: mobile?2:5}, ()=>spawnComet(true));
+  function spawnComet(randomY){ return {x:Math.random()*1.2,y:randomY?Math.random()*1.2:-0.15-Math.random()*0.2,len:mobile?60+Math.random()*40:90+Math.random()*80,speed:mobile?0.001+Math.random()*0.001:0.0016+Math.random()*0.002,drift:-0.00045-Math.random()*0.0007,a:0.12+Math.random()*0.16,thick:1+Math.random()*1.1}; }
 
-  const comets = Array.from({length: mobile?3:6}, ()=>spawnComet(true));
-  function spawnComet(randomY){
-    return {
-      x: Math.random()*1.2,
-      y: randomY ? Math.random()*1.2 : -0.15 - Math.random()*0.2,
-      len: mobile ? 60+Math.random()*50 : 90+Math.random()*90,
-      speed: mobile ? 0.0012+Math.random()*0.0012 : 0.0018+Math.random()*0.0022,
-      drift: -0.0005 - Math.random()*0.0008,
-      a: 0.12+Math.random()*0.18,
-      thick: 1+Math.random()*1.2
-    };
-  }
-
-  function buildGrid(){
-    cols = Math.ceil(w/cell)+2;
-    rows = Math.ceil(h/cell)+2;
-    grid = new Array(cols*rows);
+  function buildAscii(){
+    cols = Math.ceil(w/cell)+3;
+    rows = Math.ceil(h/cell)+3;
+    asciiCanvas.width = cols*cell;
+    asciiCanvas.height = rows*cell;
+    asciiCtx.clearRect(0,0,asciiCanvas.width,asciiCanvas.height);
+    asciiCtx.font = `${mobile?11:12}px "Roboto Mono", monospace`;
+    asciiCtx.textBaseline='middle'; asciiCtx.textAlign='center';
     for(let y=0;y<rows;y++){
       for(let x=0;x<cols;x++){
-        grid[y*cols+x] = {ox:0, oy:0, vx:0, vy:0};
+        const px=x*cell, py=y*cell;
+        const nx=(px/Math.max(w,1))*Math.PI*2;
+        const ny=(py/Math.max(h,1))*Math.PI*2;
+        const band = Math.sin(nx*1.2) + Math.sin(ny*1.6)*0.7 + Math.sin((nx+ny)*0.8)*0.5;
+        const level = band > 0.9 ? 2 : band > 0.1 ? 1 : 0;
+        const alpha = level===2 ? 0.16 : level===1 ? 0.10 : 0.055;
+        asciiCtx.fillStyle = `rgba(210,210,210,${alpha})`;
+        asciiCtx.fillText(chars[level], px+cell/2, py+cell/2);
       }
     }
   }
 
-  function resize(){
-    w=canvas.width=window.innerWidth;
-    h=canvas.height=window.innerHeight;
-    buildGrid();
-  }
+  function resize(){ w=canvas.width=window.innerWidth; h=canvas.height=window.innerHeight; buildAscii(); }
   resize(); window.addEventListener('resize', resize);
 
-  function waveY(line, x, time){
-    const wl = waves[line];
-    return h*wl.base + Math.sin(x*wl.freq + time*wl.speed + wl.phase)*wl.amp + Math.sin(x*wl.freq*0.55 - time*wl.speed*0.7)*wl.amp*0.35;
-  }
+  function waveY(line,x,time){ const wl=waves[line]; return h*wl.base + Math.sin(x*wl.freq + time*wl.speed + wl.phase)*wl.amp + Math.sin(x*wl.freq*0.55 - time*wl.speed*0.7)*wl.amp*0.35; }
 
   function drawBackground(){
-    ctx.fillStyle='#050506';
-    ctx.fillRect(0,0,w,h);
-    const g1 = ctx.createRadialGradient(w*0.25,h*0.2,0,w*0.25,h*0.2,w*0.7);
-    g1.addColorStop(0,'rgba(255,255,255,0.045)'); g1.addColorStop(1,'transparent');
-    ctx.fillStyle=g1; ctx.fillRect(0,0,w,h);
-    const g2 = ctx.createRadialGradient(w*0.75,h*0.75,0,w*0.75,h*0.75,w*0.8);
-    g2.addColorStop(0,'rgba(140,160,190,0.035)'); g2.addColorStop(1,'transparent');
-    ctx.fillStyle=g2; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#050506'; ctx.fillRect(0,0,w,h);
+    const g1=ctx.createRadialGradient(w*0.25,h*0.2,0,w*0.25,h*0.2,w*0.7);
+    g1.addColorStop(0,'rgba(255,255,255,0.04)'); g1.addColorStop(1,'transparent'); ctx.fillStyle=g1; ctx.fillRect(0,0,w,h);
+    const g2=ctx.createRadialGradient(w*0.75,h*0.75,0,w*0.75,h*0.75,w*0.8);
+    g2.addColorStop(0,'rgba(140,160,190,0.03)'); g2.addColorStop(1,'transparent'); ctx.fillStyle=g2; ctx.fillRect(0,0,w,h);
   }
 
   function drawAscii(time){
-    ctx.font = `${mobile?10:11}px "Roboto Mono", monospace`;
-    ctx.textBaseline='middle'; ctx.textAlign='center';
-    const drift = (time*12) % cell;
-    for(let y=0;y<rows;y++){
-      const py = y*cell;
-      for(let x=0;x<cols;x++){
-        const px = x*cell - drift;
-        const idx = y*cols+x;
-        const cellObj = grid[idx];
-        // ridge bands
-        const nx = (px/w)*Math.PI*2;
-        const ny = (py/h)*Math.PI*2;
-        const band = Math.sin(nx*1.2 + time*0.08) + Math.sin(ny*1.6 - time*0.06)*0.7 + Math.sin((nx+ny)*0.8 + time*0.04)*0.5;
-        let level = band > 0.9 ? 2 : band > 0.1 ? 1 : 0;
-        // sparse by default
-        if(((x+y)&1)===0 && level===0 && Math.random()>0.002) { /* keep sparse */ }
-        const char = chars[level];
-        let alpha = level===2 ? 0.13 : level===1 ? 0.085 : 0.045;
-
-        // mouse repel
-        let ox=cellObj.ox, oy=cellObj.oy;
-        if(mouse.active && !mobile){
-          const dx = px - mouse.x, dy = py - mouse.y;
-          const dist = Math.sqrt(dx*dx+dy*dy) || 1;
-          const radius = 110;
-          if(dist < radius){
-            const force = (1-dist/radius)*5.5;
-            cellObj.vx += (dx/dist)*force*0.08;
-            cellObj.vy += (dy/dist)*force*0.08;
-            alpha *= 0.45 + (dist/radius)*0.55;
-          }
-        }
-        cellObj.vx *= 0.86; cellObj.vy *= 0.86;
-        cellObj.ox += cellObj.vx; cellObj.oy += cellObj.vy;
-        cellObj.ox *= 0.86; cellObj.oy *= 0.86;
-
-        ctx.fillStyle = `rgba(210,210,210,${alpha})`;
-        ctx.fillText(char, px + cellObj.ox, py + cellObj.oy);
-      }
+    const drift = reduce ? 0 : (time*14) % cell;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.drawImage(asciiCanvas, -drift, 0);
+    ctx.drawImage(asciiCanvas, -drift + asciiCanvas.width - cell, 0);
+    // lightweight mouse fade/repel cue
+    if(mouse.active && !mobile){
+      const rg = ctx.createRadialGradient(mouse.x,mouse.y,0,mouse.x,mouse.y,120);
+      rg.addColorStop(0,'rgba(5,5,6,0.22)');
+      rg.addColorStop(1,'rgba(5,5,6,0)');
+      ctx.fillStyle=rg; ctx.fillRect(mouse.x-130,mouse.y-130,260,260);
     }
+    ctx.restore();
   }
 
   function drawWaves(time){
     waves.forEach((wl,i)=>{
       ctx.beginPath();
-      for(let x=0;x<=w;x+=8){
-        const y = waveY(i,x,time);
-        if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-      }
-      ctx.strokeStyle = `rgba(220,220,220,${0.09 - i*0.01})`;
-      ctx.lineWidth = 1;
-      ctx.shadowColor = 'rgba(255,255,255,0.12)';
-      ctx.shadowBlur = 6;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
+      for(let x=0;x<=w;x+=10){ const y=waveY(i,x,time); if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+      ctx.strokeStyle=`rgba(220,220,220,${0.085 - i*0.01})`;
+      ctx.lineWidth=1; ctx.shadowColor='rgba(255,255,255,0.10)'; ctx.shadowBlur=5; ctx.stroke(); ctx.shadowBlur=0;
     });
   }
 
-  function updatePackets(dt, time){
+  function updatePackets(dt,time){
     packets.forEach(p=>{
       if(p.hop){
-        p.hop.t += dt*0.0016;
-        const tt = Math.min(1, p.hop.t);
-        const ease = tt*tt*(3-2*tt);
-        const x = p.hop.fromX + (p.hop.toX-p.hop.fromX)*ease;
-        const y0 = p.hop.fromY, y1 = p.hop.toY;
-        const arc = -40 - Math.abs(y1-y0)*0.15;
-        const y = y0 + (y1-y0)*ease + Math.sin(Math.PI*ease)*arc;
-        p.renderX = x; p.renderY = y;
-        if(tt>=1){ p.line = p.hop.toLine; p.x = p.hop.toX/w; p.hop=null; }
-      } else {
-        p.x += p.speed * dt * 0.06;
-        if(p.x > 1.05){ p.x = -0.05; p.line = Math.floor(Math.random()*waves.length); }
-        const x = p.x*w;
-        const y = waveY(p.line,x,time);
+        p.hop.t += dt*0.0015;
+        const tt=Math.min(1,p.hop.t), ease=tt*tt*(3-2*tt);
+        const x=p.hop.fromX+(p.hop.toX-p.hop.fromX)*ease;
+        const y=p.hop.fromY+(p.hop.toY-p.hop.fromY)*ease + Math.sin(Math.PI*ease)*(-35-Math.abs(p.hop.toY-p.hop.fromY)*0.12);
         p.renderX=x; p.renderY=y;
-        // occasional hop upward
-        if(p.line>0 && Math.random()<0.0008*dt && !reduce){
-          const toLine = p.line-1;
-          const toX = Math.min(w*1.02, x + 80 + Math.random()*120);
-          p.hop = {fromX:x,toX,fromY:y,toY:waveY(toLine,toX,time),toLine,t:0};
+        if(tt>=1){ p.line=p.hop.toLine; p.x=p.hop.toX/w; p.hop=null; }
+      } else {
+        p.x += p.speed*dt*0.06;
+        if(p.x>1.05){ p.x=-0.05; p.line=Math.floor(Math.random()*waves.length); }
+        const x=p.x*w, y=waveY(p.line,x,time);
+        p.renderX=x; p.renderY=y;
+        if(p.line>0 && Math.random()<0.0007*dt && !reduce){
+          const toLine=p.line-1; const toX=Math.min(w*1.02,x+80+Math.random()*110);
+          p.hop={fromX:x,toX,fromY:y,toY:waveY(toLine,toX,time),toLine,t:0};
         }
       }
-      // draw
-      ctx.beginPath();
-      ctx.arc(p.renderX, p.renderY, p.size, 0, Math.PI*2);
-      ctx.fillStyle='rgba(235,245,255,0.85)';
-      ctx.shadowColor='rgba(180,220,255,0.9)';
-      ctx.shadowBlur=10;
-      ctx.fill();
-      ctx.shadowBlur=0;
+      ctx.beginPath(); ctx.arc(p.renderX,p.renderY,p.size,0,Math.PI*2);
+      ctx.fillStyle='rgba(235,245,255,0.85)'; ctx.shadowColor='rgba(180,220,255,0.8)'; ctx.shadowBlur=8; ctx.fill(); ctx.shadowBlur=0;
     });
   }
 
-  function drawStars(time){
-    stars.forEach(s=>{
-      s.tw += s.sp;
-      const a = s.a + Math.sin(s.tw)*0.12;
-      ctx.beginPath(); ctx.arc(s.x*w, s.y*h, s.r, 0, Math.PI*2);
-      ctx.fillStyle=`rgba(220,230,245,${Math.max(0.03,a)})`;
-      ctx.fill();
-    });
+  function drawStars(){
+    stars.forEach(s=>{ s.tw+=s.sp; const a=s.a+Math.sin(s.tw)*0.12; ctx.beginPath(); ctx.arc(s.x*w,s.y*h,s.r,0,Math.PI*2); ctx.fillStyle=`rgba(220,230,245,${Math.max(0.03,a)})`; ctx.fill(); });
   }
 
   function drawComets(dt){
     comets.forEach((c,i)=>{
-      c.x += c.drift * dt;
-      c.y += c.speed * dt;
-      if(c.y > 1.25 || c.x < -0.25){ comets[i]=spawnComet(false); return; }
-      const x=c.x*w, y=c.y*h;
-      const tailX = x + c.len*0.45;
-      const tailY = y - c.len;
-      const g = ctx.createLinearGradient(x,y,tailX,tailY);
-      g.addColorStop(0, `rgba(255,255,255,${c.a})`);
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.strokeStyle=g;
-      ctx.lineWidth=c.thick;
-      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(tailX,tailY); ctx.stroke();
-      ctx.beginPath(); ctx.arc(x,y,c.thick+0.6,0,Math.PI*2);
-      ctx.fillStyle=`rgba(255,255,255,${c.a+0.15})`; ctx.fill();
+      c.x += c.drift*dt; c.y += c.speed*dt;
+      if(c.y>1.25||c.x<-0.25){ comets[i]=spawnComet(false); return; }
+      const x=c.x*w,y=c.y*h, tailX=x+c.len*0.45, tailY=y-c.len;
+      const g=ctx.createLinearGradient(x,y,tailX,tailY); g.addColorStop(0,`rgba(255,255,255,${c.a})`); g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.strokeStyle=g; ctx.lineWidth=c.thick; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(tailX,tailY); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x,y,c.thick+0.6,0,Math.PI*2); ctx.fillStyle=`rgba(255,255,255,${c.a+0.15})`; ctx.fill();
     });
   }
 
-  let last=performance.now();
   function frame(now){
-    const dt = Math.min(40, now-last); last=now;
+    const dt=Math.min(40, now-last); last=now;
     if(!reduce) t += dt*0.001;
     drawBackground();
     drawAscii(t);
     drawWaves(t);
-    updatePackets(dt,t);
-    drawStars(t);
+    updatePackets(reduce?16:dt,t);
+    drawStars();
     drawComets(reduce?8:dt);
-    raf = requestAnimationFrame(frame);
+    raf=requestAnimationFrame(frame);
   }
 
-  if(reduce){
-    drawBackground(); drawAscii(0); drawWaves(0); drawStars(0); drawComets(1);
-  } else {
-    raf = requestAnimationFrame(frame);
-  }
+  if(reduce){ drawBackground(); drawAscii(0); drawWaves(0); drawStars(); drawComets(1); }
+  else { raf=requestAnimationFrame(frame); }
   window.addEventListener('beforeunload', ()=>cancelAnimationFrame(raf));
 }
 const tips = [

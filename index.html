@@ -225,6 +225,29 @@
     </div>
   </div>
 
+  <!-- Password gate -->
+  <div class="modal" id="passwordModal" hidden>
+    <div class="modal-card" style="max-width:420px;">
+      <h2>Welcome</h2>
+      <p class="muted">Enter password to continue</p>
+      <input class="text-input" id="passwordInput" type="password" placeholder="Password" style="margin:16px 0;" />
+      <div class="feedback" id="passwordFeedback"></div>
+      <button class="btn primary" id="passwordBtn">Enter</button>
+    </div>
+  </div>
+
+  <!-- Resume modal -->
+  <div class="modal" id="resumeModal" hidden>
+    <div class="modal-card" style="max-width:420px;">
+      <h2>Welcome back!</h2>
+      <p class="muted" id="resumeText">Continue where you left off?</p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;">
+        <button class="btn primary" id="resumeContinue">Continue</button>
+        <button class="btn ghost" id="resumeFresh">Start fresh</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Placement modal -->
   <div class="modal" id="placementModal" hidden>
     <div class="modal-card" style="max-width:560px;text-align:left;">
@@ -234,8 +257,11 @@
       <div id="placeQuestion"></div>
       <div class="choices" id="placeChoices"></div>
       <div class="feedback" id="placeFeedback"></div>
-      <button class="btn primary" id="placeNext" hidden>Next</button>
-      <button class="btn primary" id="placeFinish" hidden>Finish</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <button class="btn primary" id="placeNext" hidden>Next</button>
+        <button class="btn primary" id="placeFinish" hidden>Finish</button>
+        <button class="btn ghost" id="placeSkip">Skip for now</button>
+      </div>
     </div>
   </div>
   <!-- Story modal -->

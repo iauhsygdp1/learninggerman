@@ -74,6 +74,7 @@ function navigateTo(view){
   if(view==='grammar') renderGrammar();
   if(view==='chat') renderChat();
   if(view==='dict') renderDict();
+  saveResumeState({view});
 }
 $$('.side-item').forEach(item=>{
   item.addEventListener('click', e=>{
@@ -257,6 +258,7 @@ function startLesson(lesson){
   updateLessonProgress();
   $('#lessonHearts').textContent = state.hearts>=999 ? '∞' : state.hearts;
   renderExercise();
+  saveResumeState({view:'learn', lessonId: lesson.id, exIndex: 0});
 }
 
 function endLesson(){
@@ -273,8 +275,11 @@ function endLesson(){
     updateQuests('lesson');
     // streak
     updateStreak();
+    state.lastResume = { ...(state.lastResume||{}), lessonId: null, exIndex: 0, view:'learn' };
     saveState();
     showResult();
+  } else {
+    saveResumeState({view:'learn', lessonId: currentLesson?.id, exIndex});
   }
   renderPath();
   updateTopbar();
@@ -691,6 +696,7 @@ $('#continueBtn').addEventListener('click', ()=>{
     endLesson();
   } else {
     renderExercise();
+    saveResumeState({view:'learn', lessonId: currentLesson?.id, exIndex});
   }
 });
 $('#retryBtn').addEventListener('click', ()=>{
@@ -933,6 +939,13 @@ function finishPlacement(){
 }
 document.getElementById('placeNext').addEventListener('click', ()=>{ placeIndex++; renderPlaceQuestion(); });
 document.getElementById('placeFinish').addEventListener('click', finishPlacement);
+document.getElementById('placeSkip').addEventListener('click', ()=>{
+  if(placeTimerInt){ clearInterval(placeTimerInt); placeTimerInt=null; }
+  state.placementDone = true;
+  state.lastPlacementDate = new Date().toDateString();
+  saveState();
+  $('#placementModal').hidden = true;
+});
 
 function renderGrammar(){
   const list = $('#grammarList');
@@ -1021,7 +1034,61 @@ function renderDict(){
   search();
 }
 // ---------- Init ----------
-function init(){
+function showPasswordGate(onOk){
+  const modal = document.getElementById('passwordModal');
+  const input = document.getElementById('passwordInput');
+  const btn = document.getElementById('passwordBtn');
+  const fb = document.getElementById('passwordFeedback');
+  modal.hidden = false;
+  fb.textContent=''; fb.className='feedback';
+  input.value='';
+  setTimeout(()=>input.focus(),100);
+  function tryPw(){
+    const v = input.value.trim();
+    if(v === '8914'){ sessionStorage.setItem('dg_auth','1'); modal.hidden=true; onOk(); }
+    else { fb.textContent='Wrong password'; fb.className='feedback wrong'; }
+  }
+  btn.onclick = tryPw;
+  input.onkeydown = (e)=>{ if(e.key==='Enter') tryPw(); };
+}
+
+function saveResumeState(extra={}){
+  state.lastResume = {
+    view: (document.querySelector('.view.active')?.id||'view-learn').replace('view-',''),
+    lessonId: currentLesson?.id || state.lastResume?.lessonId || null,
+    exIndex: (typeof exIndex==='number' ? exIndex : (state.lastResume?.exIndex||0)),
+    ts: Date.now(),
+    ...extra
+  };
+  saveState();
+}
+
+function showResumePrompt(){
+  const r = state.lastResume;
+  if(!r || !r.lessonId) return false;
+  // only prompt if recent-ish or any saved lesson
+  const modal = document.getElementById('resumeModal');
+  const txt = document.getElementById('resumeText');
+  const lesson = (function(){ let found=null; UNITS.forEach(u=>u.lessons.forEach(l=>{ if(l.id===r.lessonId) found=l; })); return found; })();
+  if(!lesson) return false;
+  txt.textContent = `Continue "${lesson.title}" where you left off?`;
+  modal.hidden = false;
+  document.getElementById('resumeContinue').onclick = ()=>{
+    modal.hidden=false; modal.hidden=true;
+    navigateTo(r.view || 'learn');
+    startLesson(lesson);
+    exIndex = Math.min(r.exIndex||0, Math.max(0, lesson.exercises.length-1));
+    renderExercise();
+  };
+  document.getElementById('resumeFresh').onclick = ()=>{
+    modal.hidden = true;
+    state.lastResume = null;
+    saveState();
+  };
+  return true;
+}
+
+function startApp(){
   if(state.dark){ document.body.classList.add('dark'); }
   initBg();
   if(!state.user){ state.user = 'Learner'; saveState(); }
@@ -1032,9 +1099,6 @@ function init(){
   if(last){
     const diff = (new Date(today) - new Date(last))/(1000*60*60*24);
     if(diff >= 7) needTest = true;
-  }
-  if(needTest){
-    setTimeout(startPlacementTest, 500);
   }
   updateTopbar();
   renderPath();
@@ -1059,14 +1123,26 @@ function init(){
   document.getElementById('wotdMeaning').textContent = w.en;
   document.getElementById('wotdSpeak').onclick = ()=>speak(w.de);
   // ticker rotation
-  const words = ["Hallo","Danke","Bitte","Tschüss","Guten Morgen"];
+  const words = ["Hallo","Danke","Bitte","Tsch\u00fcss","Guten Morgen"];
   let wI = 0;
   setInterval(()=>{
     wI = (wI+1)%words.length;
     const el = document.getElementById('tickerText');
-    if(el) el.textContent = '🦉 Review: ' + words[wI];
+    if(el) el.textContent = '\u{1F989} Review: ' + words[wI];
   }, 3000);
+
+  // resume prompt or placement
+  const resumed = showResumePrompt();
+  if(!resumed && needTest){
+    setTimeout(startPlacementTest, 500);
+  }
 }
+
+function init(){
+  if(sessionStorage.getItem('dg_auth') === '1'){ startApp(); }
+  else { showPasswordGate(startApp); }
+}
+
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape'){
     const lo = document.getElementById('lessonOverlay');

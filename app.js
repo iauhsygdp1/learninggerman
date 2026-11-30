@@ -799,6 +799,8 @@ function renderProfile(){
   $('#pStreak').textContent = state.streak;
   $('#pLessons').textContent = Object.keys(state.completedLessons).length;
   $('#pWords').textContent = state.wordsLearned;
+  const pb = document.getElementById('pBest');
+  if(pb) pb.textContent = state.bestStreak || 0;
   // week grid
   const wg = $('#weekGrid');
   if(wg){

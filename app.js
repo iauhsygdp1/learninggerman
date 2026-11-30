@@ -281,6 +281,7 @@ function updateStreak(){
     if(state.lastPlayDate === yesterday){ state.streak += 1; }
     else { if(state.lastPlayDate!==null) state.streak = 0; state.streak = Math.max(1, state.streak); }
     state.lastPlayDate = today;
+    if([7,30,100,365].includes(state.streak)){ showConfetti(); alert('Streak milestone: '+state.streak+' days! 🔥'); }
   }
   if(state.dailyDate !== today){ state.dailyXp = 0; state.dailyDate = today; }
 }
@@ -1106,5 +1107,15 @@ duoFab.addEventListener('click', ()=>{
   duoBubble.hidden = !duoBubble.hidden;
 });
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
+const searchInput = document.getElementById('lessonSearch');
+if(searchInput){
+  searchInput.addEventListener('input', ()=>{
+    const q = searchInput.value.toLowerCase().trim();
+    if(!q) return;
+    const all=[]; UNITS.forEach(u=>u.lessons.forEach(l=>all.push(l)));
+    const found = all.find(l=>l.title.toLowerCase().includes(q));
+    if(found){ startLesson(found); searchInput.value=''; }
+  });
+}
 init();
 setInterval(()=>{ /* keep alive */ }, 1000);

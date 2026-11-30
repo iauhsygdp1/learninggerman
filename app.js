@@ -112,6 +112,11 @@ document.addEventListener('click', e=>{
     state.dark = document.body.classList.contains('dark');
     saveState();
   }
+  if(e.target.dataset && e.target.dataset.action==='notify'){
+    if('Notification' in window){
+      Notification.requestPermission().then(p=>{ if(p==='granted') new Notification('Duolingo German',{body:'Time to practice!'}); });
+    } else { alert('Notifications not supported'); }
+  }
   if(e.target.dataset && e.target.dataset.action==='toggleMic'){ state.mic=!state.mic; saveState(); alert('Mic: '+(state.mic?'on':'off')); }
   if(e.target.classList && e.target.classList.contains('av-btn')){
     state.avatar = e.target.dataset.av;

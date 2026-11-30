@@ -181,7 +181,7 @@ body::before{content:'';position:fixed;width:14px;height:14px;border:1px solid #
 .feedback.wrong{color:var(--red);}
 .btn{padding:12px 24px;border-radius:12px;font-weight:700;font-size:15px;border:1px solid var(--border);box-shadow:var(--shadow);transition:transform .05s,box-shadow .2s;background:var(--panel);color:#fff;backdrop-filter:var(--blur);}
 .btn:active{transform:translateY(2px);}
-.btn.primary{background:linear-gradient(135deg,var(--accent2),#2d8a00);border-color:var(--accent2);box-shadow:0 0 20px rgba(88,204,2,.3);}
+.btn.primary{background:linear-gradient(135deg,var(--accent),#0a8fd6);border-color:var(--accent);box-shadow:0 0 20px rgba(28,176,246,.3);}
 .btn.primary:disabled{background:var(--gray);color:var(--text-muted);border-color:var(--border);box-shadow:none;}
 .btn.check-btn{background:linear-gradient(135deg,var(--accent),#0a8fd6);border-color:var(--accent);margin-left:auto;box-shadow:0 0 20px rgba(28,176,246,.3);}
 .btn.check-btn:disabled{background:var(--gray);color:var(--text-muted);border-color:var(--border);box-shadow:none;}

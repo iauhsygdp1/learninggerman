@@ -101,6 +101,9 @@ document.addEventListener('click', e=>{
     const all=[]; UNITS.forEach(u=>u.lessons.forEach(l=>all.push(l)));
     startLesson(all[Math.floor(Math.random()*all.length)]);
   }
+  if(e.target.dataset && e.target.dataset.action==='placement'){
+    startPlacementTest();
+  }
   if(e.target.dataset && e.target.dataset.action==='practice'){
     // start a random lesson
     const all = [];

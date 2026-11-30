@@ -84,6 +84,12 @@ $$('.side-item').forEach(item=>{
 });
 document.querySelectorAll('.bottom-nav a').forEach(a=>{
   a.addEventListener('click', e=>{ e.preventDefault(); navigateTo(a.dataset.view); });
+const bnt = document.getElementById('bottomNavToggle');
+if(bnt){ bnt.addEventListener('click', ()=>{
+  const nav = document.getElementById('bottomNav');
+  nav.classList.toggle('minimized');
+  bnt.textContent = nav.classList.contains('minimized') ? '▴' : '▾';
+}); }
 });
 $('#btnMenu').addEventListener('click', ()=>{ document.querySelector('.sidebar').classList.toggle('open'); });
 
@@ -286,6 +292,7 @@ function startLesson(lesson){
   heartsAtStart = state.hearts;
   answered = false;
   $('#lessonOverlay').hidden = false;
+  document.body.classList.add('lesson-open');
   updateLessonProgress();
   $('#lessonHearts').textContent = state.hearts>=999 ? '∞' : state.hearts;
   renderExercise();
@@ -294,6 +301,7 @@ function startLesson(lesson){
 
 function endLesson(){
   $('#lessonOverlay').hidden = true;
+  document.body.classList.remove('lesson-open');
   // mark completed if finished all
   if(exIndex >= currentLesson.exercises.length){
     const prev = state.completedLessons[currentLesson.id];
@@ -748,7 +756,7 @@ $('#retryBtn').addEventListener('click', ()=>{
 });
 
 $('#lessonClose').addEventListener('click', ()=>{
-  if(confirm('Quit lesson? Progress will be lost.')) $('#lessonOverlay').hidden=true;
+  if(confirm('Quit lesson? Progress will be lost.')) { $('#lessonOverlay').hidden=true; document.body.classList.remove('lesson-open'); }
 });
 
 // ---------- Result modal ----------
@@ -1234,10 +1242,13 @@ function initBg(){
   let w=0,h=0,t=0,raf=0,last=performance.now();
   let mouse = {x:-9999,y:-9999,active:false};
 
-  const ch = document.createElement('div');
-  ch.style.cssText='position:fixed;left:0;top:0;width:16px;height:16px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;will-change:transform;';
-  document.body.appendChild(ch);
-  window.addEventListener('mousemove', e=>{ mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; ch.style.transform=`translate(${e.clientX-8}px,${e.clientY-8}px)`; }, {passive:true});
+  let ch=null;
+  if(!mobile){
+    ch = document.createElement('div');
+    ch.style.cssText='position:fixed;left:0;top:0;width:16px;height:16px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;will-change:transform;';
+    document.body.appendChild(ch);
+  }
+  window.addEventListener('mousemove', e=>{ mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; if(ch) ch.style.transform=`translate(${e.clientX-8}px,${e.clientY-8}px)`; }, {passive:true});
   window.addEventListener('mouseleave', ()=>{ mouse.active=false; mouse.x=-9999; mouse.y=-9999; });
 
   const cell = mobile ? 24 : 20;

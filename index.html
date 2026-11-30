@@ -317,13 +317,16 @@
   </defs>
 </svg>
 
-<nav class="bottom-nav">
-  <a data-view="learn">🎓</a>
-  <a data-view="practice">📚</a>
-  <a data-view="leaderboard">🏆</a>
-  <a data-view="quests">🎯</a>
-  <a data-view="shop">🛒</a>
-  <a data-view="profile">👤</a>
+<nav class="bottom-nav" id="bottomNav">
+  <button class="bottom-nav-toggle" id="bottomNavToggle" aria-label="Toggle tabs">▾</button>
+  <div class="bottom-nav-items">
+    <a data-view="learn">🏠</a>
+    <a data-view="practice">💪</a>
+    <a data-view="leaderboard">🏆</a>
+    <a data-view="quests">🎯</a>
+    <a data-view="shop">🛒</a>
+    <a data-view="profile">👤</a>
+  </div>
 </nav>
 <div class="duo-fab" id="duoFab">
   <svg viewBox="0 0 64 64" width="44" height="44"><use href="#duo"/></svg>

@@ -249,6 +249,9 @@ body::before{content:'';position:fixed;width:14px;height:14px;border:1px solid #
 
 /* Aurora background */
 #bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+.ticker{position:fixed;top:0;left:0;right:0;z-index:50;height:34px;background:rgba(0,0,0,.75);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;overflow:hidden;}
+.ticker span{white-space:nowrap;animation:tickerScroll 18s linear infinite;color:var(--text-dim);font-weight:600;font-size:13px;font-family:var(--font-mono);}
+@keyframes tickerScroll{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
 
 /* Duo fab */
 .duo-fab{position:fixed;bottom:20px;right:20px;z-index:50;cursor:pointer;}

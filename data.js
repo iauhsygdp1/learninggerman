@@ -687,6 +687,20 @@ const STORIES = [
     choices: ["Stomach ache","Headache","Fever","Cold"],
     answer: "Headache",
   },
+  {
+    title: "At the supermarket",
+    lines: [
+      {de:"Guten Tag! Kann ich Ihnen helfen?", en:"Good day! Can I help you?"},
+      {de:"Ja, wo finde ich Milch?", en:"Yes, where do I find milk?"},
+      {de:"Im Kühlregal, dort hinten.", en:"In the fridge section, back there."},
+      {de:"Danke! Und wie viel kostet der Käse?", en:"Thanks! And how much is the cheese?"},
+      {de:"Drei Euro fünfzig.", en:"Three euros fifty."},
+      {de:"Gut, ich nehme beides.", en:"Good, I'll take both."},
+    ],
+    question: "Where is the milk?",
+    choices: ["In the fridge section","At the checkout","On the shelf","In the bakery"],
+    answer: "In the fridge section",
+  },
 ];
 // Placement test questions (increasing difficulty)
 const PLACEMENT_QUESTIONS = [

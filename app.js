@@ -1053,6 +1053,14 @@ function init(){
   document.getElementById('wotdWord').textContent = w.de;
   document.getElementById('wotdMeaning').textContent = w.en;
   document.getElementById('wotdSpeak').onclick = ()=>speak(w.de);
+  // ticker rotation
+  const words = ["Hallo","Danke","Bitte","Tschüss","Guten Morgen"];
+  let wI = 0;
+  setInterval(()=>{
+    wI = (wI+1)%words.length;
+    const el = document.getElementById('tickerText');
+    if(el) el.textContent = '🦉 Review: ' + words[wI];
+  }, 3000);
 }
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape'){

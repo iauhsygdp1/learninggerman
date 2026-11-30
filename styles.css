@@ -230,6 +230,10 @@ body::before{content:'';position:fixed;width:14px;height:14px;border:1px solid #
 .result-stats{display:flex;justify-content:center;gap:24px;margin:16px 0;font-weight:700;font-size:18px;font-family:var(--font-mono);}
 
 .muted{color:var(--text-muted);}
+.chat-box{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;height:400px;overflow-y:auto;backdrop-filter:var(--blur);}
+.chat-msg{margin:8px 0;padding:10px 14px;border-radius:12px;max-width:80%;}
+.chat-msg.user{background:var(--panel2);margin-left:auto;text-align:right;}
+.chat-msg.duo{background:rgba(88,204,2,.15);border:1px solid var(--accent2);}
 .placement-timer{font-weight:800;font-size:18px;color:var(--red);margin:8px 0;font-family:var(--font-mono);}
 
 /* Bottom nav */

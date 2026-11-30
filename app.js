@@ -69,6 +69,7 @@ function navigateTo(view){
   if(view==='shop') renderShop();
   if(view==='profile') renderProfile();
   if(view==='grammar') renderGrammar();
+  if(view==='chat') renderChat();
 }
 $$('.side-item').forEach(item=>{
   item.addEventListener('click', e=>{
@@ -954,6 +955,41 @@ function showFlashcard(){
 $('#flashReveal').addEventListener('click', ()=>{ $('#flashMeaning').hidden = false; });
 $('#flashNext').addEventListener('click', ()=>{ flashIndex = (flashIndex+1)%FLASHCARDS.length; showFlashcard(); });
 $('#flashClose').addEventListener('click', ()=>{ $('#flashModal').hidden = true; });
+
+function renderChat(){
+  const box = $('#chatBox');
+  if(!box) return;
+  if(box.dataset.inited) return;
+  box.dataset.inited = '1';
+  addChat('duo','Hallo! Ich bin Duo. Frag mich alles über Deutsch! 🦉');
+}
+function addChat(who, text){
+  const box = $('#chatBox');
+  const div = document.createElement('div');
+  div.className = 'chat-msg '+who;
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+function duoReply(input){
+  const q = input.toLowerCase();
+  if(q.includes('hello')||q.includes('hallo')) return 'Hallo! Wie geht es dir?';
+  if(q.includes('thank')) return 'Bitte! Gern geschehen.';
+  if(q.includes('gender')||q.includes('article')) return 'German nouns have three genders: der, die, das. Learn them with each word!';
+  if(q.includes('plural')) return 'Plurals vary: -e, -en, -er, -s, or unchanged. Always learn the plural with the noun.';
+  if(q.includes('verb')) return 'Verbs conjugate by person: ich gehe, du gehst, er geht...';
+  if(q.includes('case')) return 'Four cases: nominative, accusative, dative, genitive. Articles change by case.';
+  if(q.includes('word order')) return 'Verb is second in statements, first in questions, last in subordinate clauses.';
+  if(q.includes('umla')||q.includes('ä')||q.includes('ö')||q.includes('ü')) return 'Umlauts ä, ö, ü change the sound. Can be written ae, oe, ue.';
+  if(q.includes('how') && q.includes('say')) return 'Try: "Wie sagt man ... auf Deutsch?"';
+  return 'Gute Frage! Practice more lessons and you will master it. Viel Erfolg! 🎉';
+}
+$('#chatSend').addEventListener('click', ()=>{
+  const inp = $('#chatInput'); const v = inp.value.trim(); if(!v) return;
+  addChat('user', v); inp.value='';
+  setTimeout(()=>addChat('duo', duoReply(v)), 600);
+});
+$('#chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter') $('#chatSend').click(); });
 
 // ---------- Init ----------
 function init(){

@@ -1,4 +1,4 @@
-// Duolingo clone app logic
+// Wortvogel app logic
 const STORAGE_KEY = "duolingo_german_state_v1";
 
 let state = loadState() || {
@@ -123,7 +123,7 @@ document.addEventListener('click', e=>{
   }
   if(e.target.dataset && e.target.dataset.action==='notify'){
     if('Notification' in window){
-      Notification.requestPermission().then(p=>{ if(p==='granted') new Notification('Duolingo German',{body:'Time to practice!'}); });
+      Notification.requestPermission().then(p=>{ if(p==='granted') new Notification('Wortvogel',{body:'Time to practice!'}); });
     } else { alert('Notifications not supported'); }
   }
   if(e.target.dataset && e.target.dataset.action==='toggleMic'){ state.mic=!state.mic; saveState(); alert('Mic: '+(state.mic?'on':'off')); }
@@ -1029,7 +1029,7 @@ function renderChat(){
   if(!box) return;
   if(box.dataset.inited) return;
   box.dataset.inited = '1';
-  addChat('duo','Hallo! Ich bin Duo. Frag mich alles über Deutsch! 🦉');
+  addChat('duo','Hallo! Ich bin Wortvogel. Frag mich alles über Deutsch! 🦉');
 }
 function addChat(who, text){
   const box = $('#chatBox');

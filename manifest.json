@@ -1,12 +1,16 @@
 {
-  "name": "Duolingo German",
-  "short_name": "German",
-  "description": "Learn German like Duolingo",
+  "name": "Wortvogel - Learn German",
+  "short_name": "Wortvogel",
+  "description": "Learn German with Wortvogel",
   "start_url": "/index.html",
   "display": "standalone",
   "background_color": "#58CC02",
   "theme_color": "#58CC02",
   "icons": [
-    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ]
 }

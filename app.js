@@ -147,6 +147,20 @@ function isLessonUnlocked(lesson){
 function renderPath(){
   const container = $('#pathContainer');
   container.innerHTML='';
+  // continue CTA
+  const all=[];
+  UNITS.forEach(u=>u.lessons.forEach(l=>all.push(l)));
+  const next = all.find(l=>{
+    const comp = state.completedLessons[l.id];
+    const done = !!(comp && (comp===true || comp.crowns>=1));
+    return !done && isLessonUnlocked(l);
+  });
+  const cta = document.getElementById('continueCta');
+  const btn = document.getElementById('continueLessonBtn');
+  if(cta && btn){
+    if(next){ cta.hidden=false; btn.onclick=()=>startLesson(next); }
+    else { cta.hidden=true; }
+  }
   UNITS.forEach((unit,uIdx)=>{
     // unit header node
     const unitNode = document.createElement('div');

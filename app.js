@@ -1,0 +1,989 @@
+// Duolingo clone app logic
+const STORAGE_KEY = "duolingo_german_state_v1";
+
+let state = loadState() || {
+  user: "Learner",
+  userAvatar: null,
+  xp: 0,
+  gems: 500,
+  hearts: 9999,
+  maxHearts: 9999,
+  streak: 0,
+  lastPlayDate: null,
+  dailyXp: 0,
+  dailyDate: null,
+  dailyGoalDone: false,
+  completedLessons: {},
+  lessonProgress: {}, // lessonId -> index
+  wordsLearned: 0,
+  achievements: {},
+  sound: true,
+  mic: true,
+  dark: false,
+  quests: QUESTS.map(q=>({...q})),
+};
+
+function loadState(){
+  try { const r = localStorage.getItem(STORAGE_KEY); return r?JSON.parse(r):null; } catch(e){return null;}
+}
+function saveState(){ try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){} }
+
+// Helpers
+function $(sel,root=document){return root.querySelector(sel);}
+function $$(sel,root=document){return [...root.querySelectorAll(sel)];}
+function showView(name){
+  $$('.view').forEach(v=>v.classList.remove('active'));
+  $('#view-'+name).classList.add('active');
+  $$('.side-item').forEach(i=>i.classList.toggle('active', i.dataset.view===name));
+  $$('.bottom-nav a').forEach(a=>a.classList.toggle('active', a.dataset.view===name));
+}
+function updateTopbar(){
+  $('#streakVal').textContent = state.streak;
+  $('#gemsVal').textContent = state.gems;
+  $('#heartsVal').textContent = state.hearts>=999 ? '∞' : state.hearts;
+  $('#avatarBtn').textContent = state.userAvatar || state.user[0].toUpperCase();
+}
+function speak(text, lang='de-DE'){
+  if(!state.sound) return;
+  try{
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.rate = 0.9;
+    // prefer german voice
+    const voices = speechSynthesis.getVoices();
+    const v = voices.find(v=>v.lang && v.lang.toLowerCase().startsWith('de'));
+    if(v) u.voice = v;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+// ---------- Navigation ----------
+function navigateTo(view){
+  showView(view);
+  if(view==='leaderboard') renderLeaderboard();
+  if(view==='quests') renderQuests();
+  if(view==='shop') renderShop();
+  if(view==='profile') renderProfile();
+}
+$$('.side-item').forEach(item=>{
+  item.addEventListener('click', e=>{
+    e.preventDefault();
+    navigateTo(item.dataset.view);
+  });
+});
+document.querySelectorAll('.bottom-nav a').forEach(a=>{
+  a.addEventListener('click', e=>{ e.preventDefault(); navigateTo(a.dataset.view); });
+});
+$('#btnMenu').addEventListener('click', ()=>{ document.querySelector('.sidebar').classList.toggle('open'); });
+
+// Practice buttons
+document.addEventListener('click', e=>{
+  if(e.target.classList && e.target.classList.contains('course-btn') && e.target.textContent.includes('Add course')){
+    alert('More courses coming soon! Currently: German.');
+  }
+  if(e.target.dataset && e.target.dataset.action==='story'){
+    openStory();
+  }
+  if(e.target.dataset && e.target.dataset.action==='practice'){
+    // start a random lesson
+    const all = [];
+    UNITS.forEach(u=>u.lessons.forEach(l=>all.push(l)));
+    const l = all[Math.floor(Math.random()*all.length)];
+    startLesson(l);
+  }
+  if(e.target.dataset && e.target.dataset.action==='reset'){
+    if(confirm('Reset all progress?')){ localStorage.removeItem(STORAGE_KEY); location.reload(); }
+  }
+  if(e.target.dataset && e.target.dataset.action==='toggleSound'){ state.sound=!state.sound; saveState(); alert('Sound: '+(state.sound?'on':'off')); }
+  if(e.target.dataset && e.target.dataset.action==='toggleTheme'){
+    document.body.classList.toggle('dark');
+    state.dark = document.body.classList.contains('dark');
+    saveState();
+  }
+  if(e.target.dataset && e.target.dataset.action==='toggleMic'){ state.mic=!state.mic; saveState(); alert('Mic: '+(state.mic?'on':'off')); }
+  if(e.target.classList && e.target.classList.contains('av-btn')){
+    state.avatar = e.target.dataset.av;
+    state.user = state.user; // keep name
+    // store avatar separately
+    state.userAvatar = e.target.dataset.av;
+    saveState();
+    document.getElementById('profileAvatar').textContent = state.userAvatar;
+    document.getElementById('avatarBtn').textContent = state.userAvatar;
+    return;
+  }
+  if(e.target.dataset && e.target.dataset.action==='export'){
+    const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='progress.json'; a.click();
+  }
+});
+
+// ---------- Learning path ----------
+function isLessonUnlocked(lesson){
+  const all = [];
+  UNITS.forEach(u=>u.lessons.forEach(l=>all.push({unit:u,lesson:l})));
+  const idx = all.findIndex(x=>x.lesson.id===lesson.id);
+  if(idx===0) return true;
+  const prev = all[idx-1].lesson;
+  const c = state.completedLessons[prev.id];
+  return !!(c && (c===true || (c.crowns>=1)));
+}
+function renderPath(){
+  const container = $('#pathContainer');
+  container.innerHTML='';
+  UNITS.forEach((unit,uIdx)=>{
+    // unit header node
+    const unitNode = document.createElement('div');
+    unitNode.className='path-node';
+    const uc = document.createElement('div');
+    uc.className='path-circle unit';
+    uc.textContent = 'Unit '+(uIdx+1);
+    uc.style.background = unit.color;
+    unitNode.appendChild(uc);
+    const ul = document.createElement('div');
+    ul.className='path-label';
+    ul.textContent = unit.desc;
+    unitNode.appendChild(ul);
+    container.appendChild(unitNode);
+    const line = document.createElement('div'); line.className='path-line'; container.appendChild(line);
+
+    unit.lessons.forEach((lesson,lIdx)=>{
+      const node = document.createElement('div');
+      node.className='path-node';
+      const circle = document.createElement('div');
+      circle.className='path-circle';
+      const unlocked = isLessonUnlocked(lesson);
+      const comp = state.completedLessons[lesson.id];
+      const completed = !!(comp && (comp===true || comp.crowns>=1));
+      if(completed){ 
+        circle.classList.add('done'); 
+        const crowns = (comp && comp.crowns) ? comp.crowns : 1;
+        circle.innerHTML = '★'.repeat(crowns);
+      }
+      else if(!unlocked){ circle.classList.add('locked'); circle.innerHTML='&#128274;'; }
+      else { circle.classList.add('current'); circle.textContent = (lIdx+1); }
+      if(unlocked){
+        circle.addEventListener('click', ()=>startLesson(lesson));
+      }
+      node.appendChild(circle);
+      const label = document.createElement('div');
+      label.className='path-label';
+      label.textContent = lesson.title;
+      node.appendChild(label);
+      container.appendChild(node);
+      if(lIdx < unit.lessons.length-1){
+        const ln = document.createElement('div'); ln.className='path-line'; container.appendChild(ln);
+      }
+    });
+    if(uIdx < UNITS.length-1){
+      const ln = document.createElement('div'); ln.className='path-line'; container.appendChild(ln);
+    }
+  });
+}
+
+// ---------- Lesson flow ----------
+let currentLesson = null;
+let exIndex = 0;
+let lessonXp = 0;
+let lessonCorrect = 0;
+let lessonTotal = 0;
+let heartsAtStart = 0;
+let currentExercise = null;
+let answered = false;
+let matchState = null;
+let arrangeState = null;
+
+function startLesson(lesson){
+  // inject review exercises from previous units
+  let exercises = [...lesson.exercises];
+  const unitIdx = UNITS.findIndex(u=>u.lessons.some(l=>l.id===lesson.id));
+  if(unitIdx > 0){
+    const prevUnit = UNITS[unitIdx-1];
+    const prevLesson = prevUnit.lessons[prevUnit.lessons.length-1];
+    const review = prevLesson.exercises.slice(0,2).map(e=>({...e, prompt: (e.prompt||'')+' (review)'}));
+    exercises = [...review, ...exercises];
+  }
+  currentLesson = {...lesson, exercises};
+  exIndex = 0;
+  lessonXp = 0;
+  lessonCorrect = 0;
+  lessonTotal = currentLesson.exercises.length;
+  heartsAtStart = state.hearts;
+  answered = false;
+  $('#lessonOverlay').hidden = false;
+  updateLessonProgress();
+  $('#lessonHearts').textContent = state.hearts>=999 ? '∞' : state.hearts;
+  renderExercise();
+}
+
+function endLesson(){
+  $('#lessonOverlay').hidden = true;
+  // mark completed if finished all
+  if(exIndex >= currentLesson.exercises.length){
+    const prev = state.completedLessons[currentLesson.id];
+    const crowns = (prev && prev.crowns) ? prev.crowns : 0;
+    state.completedLessons[currentLesson.id] = { crowns: Math.min(5, crowns+1) };
+    state.xp += lessonXp;
+    state.dailyXp = (state.dailyXp||0) + lessonXp;
+    state.gems += 5;
+    state.wordsLearned += Math.min(lessonTotal, 8);
+    updateQuests('lesson');
+    // streak
+    updateStreak();
+    saveState();
+    showResult();
+  }
+  renderPath();
+  updateTopbar();
+  updateDailyGoal();
+}
+
+function updateStreak(){
+  const today = new Date().toDateString();
+  if(state.lastPlayDate !== today){
+    const yesterday = new Date(Date.now()-86400000).toDateString();
+    if(state.lastPlayDate === yesterday){ state.streak += 1; }
+    else { if(state.lastPlayDate!==null) state.streak = 0; state.streak = Math.max(1, state.streak); }
+    state.lastPlayDate = today;
+  }
+  if(state.dailyDate !== today){ state.dailyXp = 0; state.dailyDate = today; }
+}
+function updateDailyGoal(){
+  const goal = 50;
+  const pct = Math.min(100, (state.dailyXp/goal)*100);
+  const fill = document.getElementById('dailyFill');
+  if(fill) fill.style.width = pct+'%';
+  const txt = document.getElementById('dailyText');
+  if(txt) txt.textContent = state.dailyXp+' / '+goal+' XP';
+  if(state.dailyXp>=goal && !state.dailyGoalDone){
+    state.dailyGoalDone = true; saveState(); showConfetti();
+  }
+  if(state.dailyDate !== new Date().toDateString()){ state.dailyGoalDone = false; }
+}
+
+function updateLessonProgress(){
+  const pct = (exIndex / currentLesson.exercises.length)*100;
+  $('#lessonProgress').style.width = pct+'%';
+}
+
+function renderExercise(){
+  answered = false;
+  $('#lessonFeedback').textContent='';
+  $('#lessonFeedback').className='feedback';
+  $('#checkBtn').hidden = false;
+  $('#checkBtn').disabled = true;
+  $('#continueBtn').hidden = true;
+  const ex = currentLesson.exercises[exIndex];
+  currentExercise = ex;
+  const body = $('#lessonBody');
+  body.innerHTML = '';
+  updateLessonProgress();
+
+  switch(ex.type){
+    case 'mc': renderMC(ex,body); break;
+    case 'translate': renderTranslate(ex,body); break;
+    case 'listen': renderListen(ex,body); break;
+    case 'speak': renderSpeak(ex,body); break;
+    case 'match': renderMatch(ex,body); break;
+    case 'arrange': renderArrange(ex,body); break;
+    case 'fill': renderFill(ex,body); break;
+  }
+}
+
+function renderMC(ex,body){
+  const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Select the correct answer';
+  body.appendChild(title);
+  if(ex.question){
+    const q = document.createElement('div'); q.className='word-card'; q.textContent = ex.question;
+    // add speaker if it's a word
+    const sp = document.createElement('button'); sp.className='speaker-btn'; sp.innerHTML='&#128266;';
+    sp.onclick = ()=>speak(ex.question); q.appendChild(sp);
+    body.appendChild(q);
+  }
+  const choices = document.createElement('div'); choices.className='choices';
+  // shuffle
+  const shuffled = [...ex.choices].sort(()=>Math.random()-0.5);
+  shuffled.forEach(c=>{
+    const btn = document.createElement('button');
+    btn.className='choice';
+    btn.textContent = c;
+    btn.dataset.val = c;
+    btn.addEventListener('click', ()=>{
+      if(answered) return;
+      $$('.choice',choices).forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+      $('#checkBtn').disabled = false;
+    });
+    choices.appendChild(btn);
+  });
+  body.appendChild(choices);
+}
+
+function renderTranslate(ex,body){
+  const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Translate this sentence';
+  body.appendChild(title);
+  const src = document.createElement('div'); src.className='word-card'; src.textContent = ex.source;
+  const sp = document.createElement('button'); sp.className='speaker-btn'; sp.innerHTML='&#128266;';
+  sp.onclick = ()=>speak(ex.source,'en-US'); src.appendChild(sp);
+  body.appendChild(src);
+  if(ex.hint){ const h=document.createElement('div'); h.className='ex-sub'; h.textContent='Hint: '+ex.hint; body.appendChild(h);}
+  const input = document.createElement('input'); input.className='text-input'; input.id='answerInput'; input.placeholder='Type in German...';
+  input.addEventListener('input', ()=>{ $('#checkBtn').disabled = input.value.trim()===''; });
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter' && !$('#checkBtn').disabled) $('#checkBtn').click(); });
+  body.appendChild(input);
+  addAccents(input);
+  setTimeout(()=>input.focus(),100);
+}
+
+function renderListen(ex,body){
+  const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Type what you hear';
+  body.appendChild(title);
+  const play = document.createElement('button'); play.className='mic-btn'; play.style.background='var(--blue)'; play.innerHTML='&#128266;';
+  play.onclick = ()=>speak(ex.audioText);
+  const slow = document.createElement('button'); slow.className='speaker-btn'; slow.textContent='🐢'; slow.title='Slow';
+  slow.onclick = ()=>{ const u=new SpeechSynthesisUtterance(ex.audioText); u.lang='de-DE'; u.rate=0.5; speechSynthesis.speak(u); };
+  const wrap = document.createElement('div'); wrap.style.textAlign='center'; wrap.appendChild(play); wrap.appendChild(slow);
+  body.appendChild(wrap);
+  const input = document.createElement('input'); input.className='text-input'; input.id='answerInput'; input.placeholder='Type what you hear...';
+  input.addEventListener('input', ()=>{ $('#checkBtn').disabled = input.value.trim()===''; });
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter' && !$('#checkBtn').disabled) $('#checkBtn').click(); });
+  body.appendChild(input);
+  addAccents(input);
+  setTimeout(()=>{ speak(ex.audioText); input.focus(); },400);
+}
+
+function renderSpeak(ex,body){
+  const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Say this out loud';
+  body.appendChild(title);
+  const target = document.createElement('div'); target.className='speak-target'; target.textContent = ex.target;
+  body.appendChild(target);
+  const sp = document.createElement('button'); sp.className='speaker-btn'; sp.style.margin='0 auto 12px'; sp.innerHTML='&#128266;';
+  sp.onclick = ()=>speak(ex.target);
+  const wrap = document.createElement('div'); wrap.style.textAlign='center'; wrap.appendChild(sp);
+  body.appendChild(wrap);
+  const mic = document.createElement('button'); mic.className='mic-btn'; mic.innerHTML='&#127908;';
+  mic.id='micBtn';
+  const spoken = document.createElement('div'); spoken.className='spoken-text'; spoken.id='spokenText'; spoken.textContent='Tap the microphone and speak';
+  body.appendChild(mic);
+  body.appendChild(spoken);
+  // speech recognition
+  let rec = null;
+  if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    rec = new SR();
+    rec.lang = 'de-DE';
+    rec.interimResults = true;
+    rec.onresult = (e)=>{
+      let txt = '';
+      for(let i=0;i<e.results.length;i++) txt += e.results[i][0].transcript;
+      $('#spokenText').textContent = txt;
+      $('#checkBtn').disabled = txt.trim()==='';
+    };
+    rec.onend = ()=>{ mic.classList.remove('listening'); };
+  } else {
+    // fallback: text input
+    const inp = document.createElement('input'); inp.className='text-input'; inp.id='answerInput'; inp.placeholder='Type the sentence...';
+    inp.addEventListener('input', ()=>{ $('#spokenText').textContent = inp.value; $('#checkBtn').disabled = inp.value.trim()===''; });
+    body.appendChild(inp);
+  }
+  mic.addEventListener('click', ()=>{
+    if(!rec){ 
+      const inp = document.getElementById('answerInput');
+      if(inp){ inp.focus(); }
+      return; 
+    }
+    if(!state.mic){ alert('Microphone disabled in settings.'); return; }
+    mic.classList.add('listening');
+    try{ rec.start(); }catch(e){}
+  });
+  mic._rec = rec;
+  $('#checkBtn').disabled = true;
+}
+
+function renderMatch(ex,body){
+  const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Match the pairs';
+  body.appendChild(title);
+  const grid = document.createElement('div'); grid.className='match-grid';
+  const leftCol = document.createElement('div'); leftCol.className='match-col';
+  const rightCol = document.createElement('div'); rightCol.className='match-col';
+  // prepare
+  const pairs = ex.pairs;
+  const leftItems = pairs.map(p=>p[0]).sort(()=>Math.random()-0.5);
+  const rightItems = pairs.map(p=>p[1]).sort(()=>Math.random()-0.5);
+  matchState = {pairs, selectedLeft:null, selectedRight:null, matched:0, leftMap:{}, rightMap:{}};
+  pairs.forEach(p=>{ matchState.leftMap[p[0]]=p[1]; matchState.rightMap[p[1]]=p[0]; });
+
+  leftItems.forEach(val=>{
+    const item = document.createElement('button'); item.className='match-item'; item.textContent=val; item.dataset.side='left'; item.dataset.val=val;
+    item.addEventListener('click', ()=>handleMatchClick(item,'left'));
+    leftCol.appendChild(item);
+  });
+  rightItems.forEach(val=>{
+    const item = document.createElement('button'); item.className='match-item'; item.textContent=val; item.dataset.side='right'; item.dataset.val=val;
+    item.addEventListener('click', ()=>handleMatchClick(item,'right'));
+    rightCol.appendChild(item);
+  });
+  grid.appendChild(leftCol); grid.appendChild(rightCol);
+  body.appendChild(grid);
+  $('#checkBtn').disabled = true;
+  $('#checkBtn').hidden = false;
+}
+
+function handleMatchClick(item, side){
+  if(item.classList.contains('matched')) return;
+  if(side==='left'){
+    // clear previous selection in left
+    $$('.match-item.selected', item.parentElement.parentElement).forEach(x=>{ if(x.dataset.side==='left') x.classList.remove('selected');});
+    item.classList.add('selected');
+    matchState.selectedLeft = item;
+  } else {
+    $$('.match-item.selected', item.parentElement.parentElement).forEach(x=>{ if(x.dataset.side==='right') x.classList.remove('selected');});
+    item.classList.add('selected');
+    matchState.selectedRight = item;
+  }
+  // if both selected, evaluate
+  if(matchState.selectedLeft && matchState.selectedRight){
+    const l = matchState.selectedLeft.dataset.val;
+    const r = matchState.selectedRight.dataset.val;
+    if(matchState.leftMap[l] === r){
+      // match
+      matchState.selectedLeft.classList.remove('selected'); matchState.selectedLeft.classList.add('matched');
+      matchState.selectedRight.classList.remove('selected'); matchState.selectedRight.classList.add('matched');
+      matchState.matched++;
+      if(matchState.matched === matchState.pairs.length){
+        $('#checkBtn').disabled = false;
+      }
+    } else {
+      // wrong flash
+      matchState.selectedLeft.classList.add('wrong-flash');
+      matchState.selectedRight.classList.add('wrong-flash');
+      setTimeout(()=>{
+        matchState.selectedLeft.classList.remove('wrong-flash','selected');
+        matchState.selectedRight.classList.remove('wrong-flash','selected');
+      },600);
+      // lose a heart? no, just feedback
+    }
+    matchState.selectedLeft = null;
+    matchState.selectedRight = null;
+  }
+}
+
+function renderArrange(ex,body){
+  const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Arrange the words';
+  body.appendChild(title);
+  const bank = document.createElement('div'); bank.className='arrange-bank'; bank.id='arrangeBank';
+  const answer = document.createElement('div'); answer.className='arrange-answer'; answer.id='arrangeAnswer';
+  body.appendChild(answer);
+  body.appendChild(bank);
+  arrangeState = {words:[...ex.words], chosen:[]};
+  // shuffle bank
+  const shuffled = [...ex.words].sort(()=>Math.random()-0.5);
+  shuffled.forEach(w=>{
+    const tile = document.createElement('button'); tile.className='tile'; tile.textContent=w;
+    tile.addEventListener('click', ()=>moveTile(tile,w,'bank'));
+    bank.appendChild(tile);
+  });
+  $('#checkBtn').disabled = true;
+}
+
+function moveTile(tile, word, from){
+  if(from==='bank'){
+    // move to answer
+    const answer = $('#arrangeAnswer');
+    const t = document.createElement('button'); t.className='tile'; t.textContent=word;
+    t.addEventListener('click', ()=>moveTile(t,word,'answer'));
+    answer.appendChild(t);
+    tile.remove();
+    arrangeState.chosen.push(word);
+  } else {
+    // move back to bank
+    const bank = $('#arrangeBank');
+    const t = document.createElement('button'); t.className='tile'; t.textContent=word;
+    t.addEventListener('click', ()=>moveTile(t,word,'bank'));
+    bank.appendChild(t);
+    tile.remove();
+    const idx = arrangeState.chosen.lastIndexOf(word);
+    if(idx>-1) arrangeState.chosen.splice(idx,1);
+  }
+  $('#checkBtn').disabled = arrangeState.chosen.length===0;
+}
+
+function renderFill(ex,body){
+  const title = document.createElement('div'); title.className='ex-title'; title.textContent = ex.prompt || 'Complete the sentence';
+  body.appendChild(title);
+  const sent = document.createElement('div'); sent.className='word-card'; sent.textContent = ex.sentence;
+  body.appendChild(sent);
+  const input = document.createElement('input'); input.className='text-input'; input.id='answerInput'; input.placeholder='Missing word...';
+  input.addEventListener('input', ()=>{ $('#checkBtn').disabled = input.value.trim()===''; });
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter' && !$('#checkBtn').disabled) $('#checkBtn').click(); });
+  body.appendChild(input);
+  addAccents(input);
+  setTimeout(()=>input.focus(),100);
+}
+
+// ---------- Check logic ----------
+$('#checkBtn').addEventListener('click', ()=>{
+  if(answered) return;
+  const ex = currentExercise;
+  let correct = false;
+  if(ex.type==='mc'){
+    const sel = $('.choice.selected', $('#lessonBody'));
+    if(!sel) return;
+    const val = sel.dataset.val;
+    correct = (val === ex.answer);
+    // color
+    $$('.choice', $('#lessonBody')).forEach(c=>{
+      c.classList.add('disabled');
+      if(c.dataset.val===ex.answer) c.classList.add('correct');
+      if(c===sel && !correct) c.classList.add('wrong');
+    });
+  } else if(ex.type==='translate'){
+    const val = $('#answerInput').value.trim().toLowerCase();
+    const answers = (Array.isArray(ex.answer)?ex.answer:[ex.answer]).map(a=>a.toLowerCase().trim());
+    correct = answers.includes(val) || answers.some(a=>normalize(a)===normalize(val));
+  } else if(ex.type==='listen'){
+    const val = $('#answerInput').value.trim().toLowerCase();
+    const answers = (Array.isArray(ex.answer)?ex.answer:[ex.answer]).map(a=>a.toLowerCase().trim());
+    correct = answers.includes(val) || answers.some(a=>normalize(a)===normalize(val));
+  } else if(ex.type==='fill'){
+    const val = $('#answerInput').value.trim().toLowerCase();
+    correct = val === ex.answer.toLowerCase().trim();
+  } else if(ex.type==='arrange'){
+    correct = JSON.stringify(arrangeState.chosen) === JSON.stringify(ex.answer);
+    // color tiles? just feedback
+  } else if(ex.type==='speak'){
+    const spoken = $('#spokenText').textContent.trim();
+    if(spoken.trim().length>2) correct = true;
+  } else if(ex.type==='match'){
+    correct = (matchState && matchState.matched === matchState.pairs.length);
+  }
+  answered = true;
+  if(correct){
+    lessonCorrect++;
+    lessonXp += 10;
+    if(currentExercise.type==='speak'){
+      const sq = state.quests.find(q=>q.title.startsWith('Speak'));
+      if(sq){ sq.progress=Math.min(sq.total,sq.progress+1); if(sq.progress>=sq.total){ state.gems+=sq.reward; } }
+    }
+    // track consecutive correct for leaderboard comments
+    state.consecCorrect = (state.consecCorrect||0)+1;
+    if(state.consecCorrect===3 || state.consecCorrect===5 || state.consecCorrect===10){
+      showEncouragement(state.consecCorrect);
+    }
+    showFeedback(true);
+    $('#checkBtn').disabled = true;
+    $('#checkBtn').hidden = true;
+    $('#retryBtn').hidden = true;
+    $('#continueBtn').hidden = false;
+  } else {
+    state.consecCorrect = 0;
+    // infinite lives: no heart loss
+    showFeedback(false, getCorrectAnswer(ex));
+    $('#checkBtn').disabled = true;
+    $('#checkBtn').hidden = true;
+    $('#continueBtn').hidden = true;
+    $('#retryBtn').hidden = false;
+  }
+  // disable inputs
+  const inp = $('#answerInput'); if(inp) inp.disabled=true;
+  $$('.choice', $('#lessonBody')).forEach(c=>c.classList.add('disabled'));
+});
+
+function addAccents(input){
+  if(!input) return;
+  const wrap = document.createElement('div'); wrap.style.display='flex'; wrap.style.gap='6px'; wrap.style.marginTop='8px';
+  ['ä','ö','ü','ß','Ä','Ö','Ü'].forEach(ch=>{
+    const b = document.createElement('button'); b.className='btn ghost'; b.style.padding='4px 10px'; b.textContent=ch;
+    b.addEventListener('click', ()=>{ const pos=input.selectionStart||input.value.length; input.value = input.value.slice(0,pos)+ch+input.value.slice(pos); input.focus(); input.selectionStart=input.selectionEnd=pos+1; input.dispatchEvent(new Event('input')); });
+    wrap.appendChild(b);
+  });
+  input.parentElement.appendChild(wrap);
+}
+function normalize(s){ return s.toLowerCase().replace(/[.,!?]/g,'').replace(/\s+/g,' ').trim(); }
+
+function getCorrectAnswer(ex){
+  if(ex.type==='mc') return ex.answer;
+  if(ex.type==='translate' || ex.type==='listen') return Array.isArray(ex.answer)?ex.answer[0]:ex.answer;
+  if(ex.type==='fill') return ex.answer;
+  if(ex.type==='arrange') return ex.answer.join(' ');
+  if(ex.type==='speak') return ex.target;
+  return '';
+}
+
+function playSound(type){
+  if(!state.sound) return;
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    if(type==='correct'){ o.frequency.value=880; g.gain.value=0.15; }
+    else if(type==='wrong'){ o.frequency.value=220; g.gain.value=0.15; }
+    else { o.frequency.value=660; g.gain.value=0.1; }
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.25);
+    o.stop(ctx.currentTime+0.25);
+  }catch(e){}
+}
+function showFeedback(correct, answer){
+  const fb = $('#lessonFeedback');
+  if(correct){
+    fb.textContent = 'Correct! 🎉';
+    fb.className = 'feedback correct';
+    playSound('correct');
+    if(navigator.vibrate) navigator.vibrate(50);
+  } else {
+    fb.textContent = 'Incorrect. Answer: ' + (answer||'');
+    fb.className = 'feedback wrong';
+    playSound('wrong');
+    if(navigator.vibrate) navigator.vibrate([100,50,100]);
+  }
+}
+
+$('#continueBtn').addEventListener('click', ()=>{
+  exIndex++;
+  if(exIndex >= currentLesson.exercises.length){
+    endLesson();
+  } else {
+    renderExercise();
+  }
+});
+$('#retryBtn').addEventListener('click', ()=>{
+  // re-render same exercise
+  renderExercise();
+});
+
+$('#lessonClose').addEventListener('click', ()=>{
+  if(confirm('Quit lesson? Progress will be lost.')) $('#lessonOverlay').hidden=true;
+});
+
+// ---------- Result modal ----------
+function showEncouragement(n){
+  const msgs = {
+    3: "Nice! 3 in a row. Many learners struggle here — you're doing great!",
+    5: "5 in a row! You're ahead of most learners.",
+    10: "10 in a row! Incredible. You're on fire! 🔥",
+  };
+  const bubble = document.getElementById('duoBubble');
+  if(bubble){ bubble.textContent = msgs[n]; bubble.hidden = false; setTimeout(()=>{ bubble.hidden=true; }, 4000); }
+}
+function showConfetti(){
+  const colors = ['#58CC02','#FFC800','#1CB0F6','#FF4B4B','#CE82FF'];
+  for(let i=0;i<40;i++){
+    const p = document.createElement('div');
+    p.style.cssText = `position:fixed;left:${Math.random()*100}vw;top:-10px;width:8px;height:8px;background:${colors[i%colors.length]};border-radius:50%;z-index:300;pointer-events:none;`;
+    document.body.appendChild(p);
+    const dur = 1500+Math.random()*1000;
+    p.animate([{transform:'translateY(0) rotate(0deg)',opacity:1},{transform:`translateY(100vh) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:dur,easing:'cubic-bezier(.2,.8,.2,1)'});
+    setTimeout(()=>p.remove(), dur);
+  }
+}
+function showResult(){
+  showConfetti();
+  const acc = lessonTotal>0 ? Math.round((lessonCorrect/lessonTotal)*100) : 100;
+  $('#resultXp').textContent = '+'+lessonXp+' XP';
+  $('#resultAccuracy').textContent = acc+'%';
+  $('#resultOwl').innerHTML = '<svg viewBox="0 0 64 64" width="80" height="80"><use href="#duo"/></svg>';
+  $('#resultModal').hidden = false;
+}
+$('#resultContinue').addEventListener('click', ()=>{ $('#resultModal').hidden=true; });
+
+// ---------- Leaderboard ----------
+function renderLeaderboard(){
+  const table = $('#lbTable');
+  table.innerHTML='';
+  const tr = document.createElement('tr'); tr.classList.add('me');
+  tr.innerHTML = `<td class="rank">1</td><td class="name"><span style="font-size:24px">${state.userAvatar||state.user[0].toUpperCase()}</span> ${state.user} (you)</td><td class="xp">${state.xp} XP</td>`;
+  table.appendChild(tr);
+  const note = document.createElement('tr');
+  note.innerHTML = `<td colspan="3" style="text-align:center;color:var(--text-light);font-weight:700;">You're #1 — keep going! 💪</td>`;
+  table.appendChild(note);
+}
+
+// ---------- Quests ----------
+function renderQuests(){
+  const list = $('#questsList');
+  list.innerHTML='';
+  state.quests.forEach(q=>{
+    const pct = Math.min(100, (q.progress/q.total)*100);
+    const card = document.createElement('div'); card.className='quest-card';
+    card.innerHTML = `<div class="quest-icon">${q.icon}</div><div class="quest-info"><div class="quest-title">${q.title}</div><div class="quest-desc">${q.desc}</div><div class="quest-bar"><div class="quest-fill" style="width:${pct}%"></div></div></div><div class="quest-reward">+${q.reward} &#128142;</div>`;
+    list.appendChild(card);
+  });
+}
+function updateQuests(type){
+  // increment xp quest
+  const xpq = state.quests.find(q=>q.title.startsWith('Earn'));
+  if(xpq){ xpq.progress = Math.min(xpq.total, xpq.progress + lessonXp); if(xpq.progress>=xpq.total){ state.gems+=xpq.reward; xpq.progress=xpq.total;} }
+  const lq = state.quests.find(q=>q.title.startsWith('Complete'));
+  if(lq){ lq.progress = Math.min(lq.total, lq.progress+1); if(lq.progress>=lq.total){ state.gems+=lq.reward; } }
+  saveState();
+}
+
+// ---------- Shop ----------
+function renderShop(){
+  const grid = $('#shopGrid');
+  grid.innerHTML='';
+  SHOP.forEach(item=>{
+    const card = document.createElement('div'); card.className='shop-card';
+    card.innerHTML = `<div class="sc-icon">${item.icon}</div><h3>${item.name}</h3><p>${item.desc}</p><div class="price">${item.price} &#128142;</div>`;
+    const btn = document.createElement('button'); btn.className='btn primary'; btn.textContent='Buy';
+    btn.addEventListener('click', ()=>{
+      if(state.gems < item.price){ alert('Not enough gems'); return; }
+      state.gems -= item.price;
+      if(item.type==='hearts'){ state.hearts = state.maxHearts; }
+      if(item.type==='freeze'){ alert('Streak freeze activated!'); }
+      if(item.type==='gems'){ state.gems += 100; }
+      saveState(); updateTopbar(); renderShop();
+    });
+    card.appendChild(btn);
+    grid.appendChild(card);
+  });
+}
+
+// ---------- Profile ----------
+function renderProfile(){
+  $('#profileName').textContent = state.user;
+  $('#profileAvatar').textContent = state.userAvatar || state.user[0].toUpperCase();
+  const ni = $('#nameInput');
+  if(ni){ ni.value = state.user; ni.onchange = ()=>{ if(ni.value.trim()){ state.user=ni.value.trim(); saveState(); updateTopbar(); renderProfile(); } }; }
+  $('#pXp').textContent = state.xp;
+  $('#pStreak').textContent = state.streak;
+  $('#pLessons').textContent = Object.keys(state.completedLessons).length;
+  $('#pWords').textContent = state.wordsLearned;
+  // week grid
+  const wg = $('#weekGrid');
+  if(wg){
+    wg.innerHTML='';
+    const days = ['S','M','T','W','T','F','S'];
+    const today = new Date().getDay();
+    for(let i=0;i<7;i++){
+      const d = document.createElement('div'); d.className='week-day'+(i===today?' active':''); d.textContent = days[i];
+      wg.appendChild(d);
+    }
+  }
+  const ach = $('#achGrid');
+  ach.innerHTML='';
+  ACHIEVEMENTS.forEach(a=>{
+    const unlocked = a.unlocked || (a.name==='First Lesson' && Object.keys(state.completedLessons).length>0) || (a.name==='100 XP' && state.xp>=100) || (a.name==='3 Day Streak' && state.streak>=3);
+    const card = document.createElement('div'); card.className='ach-card '+(unlocked?'unlocked':'');
+    card.innerHTML = `<div class="ach-icon">${a.icon}</div><div class="ach-name">${a.name}</div>`;
+    ach.appendChild(card);
+  });
+}
+
+// ---------- Stories ----------
+function openStory(){
+  const story = STORIES[Math.floor(Math.random()*STORIES.length)];
+  $('#storyTitle').textContent = story.title;
+  const linesDiv = $('#storyLines');
+  linesDiv.innerHTML = '';
+  story.lines.forEach(l=>{
+    const row = document.createElement('div'); row.style.margin='8px 0';
+    row.innerHTML = `<div style="font-weight:800;">${l.de}</div><div style="color:var(--text-light);font-size:14px;">${l.en}</div>`;
+    const sp = document.createElement('button'); sp.className='speaker-btn'; sp.innerHTML='&#128266;'; sp.style.marginLeft='8px';
+    sp.onclick = ()=>speak(l.de); row.appendChild(sp);
+    linesDiv.appendChild(row);
+  });
+  $('#storyQuestion').textContent = story.question;
+  const choices = $('#storyChoices'); choices.innerHTML='';
+  story.choices.forEach(c=>{
+    const btn = document.createElement('button'); btn.className='choice'; btn.textContent=c;
+    btn.addEventListener('click', ()=>{
+      $$('.choice',choices).forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+      const correct = c===story.answer;
+      $$('.choice',choices).forEach(b=>{
+        b.classList.add('disabled');
+        if(b.textContent===story.answer) b.classList.add('correct');
+        if(b===btn && !correct) b.classList.add('wrong');
+      });
+      const fb = $('#storyFeedback');
+      fb.textContent = correct ? 'Correct! 🎉' : 'Incorrect. Answer: '+story.answer;
+      fb.className = 'feedback '+(correct?'correct':'wrong');
+      if(correct){ state.xp+=5; state.dailyXp=(state.dailyXp||0)+5; saveState(); updateTopbar(); updateDailyGoal(); }
+    });
+    choices.appendChild(btn);
+  });
+  $('#storyFeedback').textContent=''; $('#storyFeedback').className='feedback';
+  $('#storyModal').hidden = false;
+}
+$('#storyClose').addEventListener('click', ()=>{ $('#storyModal').hidden=true; });
+
+// ---------- Placement test ----------
+let placeIndex = 0;
+let placeScore = 0;
+let placeMaxLevel = 1;
+let placeTimerInt = null;
+let placeTimeLeft = 900;
+let placeQuestions = [];
+function startPlacementTest(){
+  placeQuestions = [...PLACEMENT_QUESTIONS].sort(()=>Math.random()-0.5);
+  placeIndex = 0; placeScore = 0; placeMaxLevel = 1; placeTimeLeft = 900;
+  $('#placementModal').hidden = false;
+  renderPlaceQuestion();
+  if(placeTimerInt) clearInterval(placeTimerInt);
+  placeTimerInt = setInterval(()=>{
+    placeTimeLeft--;
+    const m = Math.floor(placeTimeLeft/60); const s = placeTimeLeft%60;
+    $('#placeTimer').textContent = m+':'+(s<10?'0':'')+s;
+    if(placeTimeLeft<=0){ finishPlacement(); }
+  }, 1000);
+}
+function renderPlaceQuestion(){
+  if(placeIndex >= placeQuestions.length){ finishPlacement(); return; }
+  const q = placeQuestions[placeIndex];
+  $('#placeQuestion').innerHTML = `<div class="word-card" style="font-size:18px;">${q.q}</div>`;
+  const choices = $('#placeChoices'); choices.innerHTML='';
+  q.choices.forEach(c=>{
+    const btn = document.createElement('button'); btn.className='choice'; btn.textContent=c;
+    btn.addEventListener('click', ()=>{
+      $$('.choice',choices).forEach(b=>b.classList.add('disabled'));
+      if(c===q.answer){ btn.classList.add('correct'); placeScore++; placeMaxLevel = Math.max(placeMaxLevel, q.level); }
+      else { btn.classList.add('wrong'); // show correct
+        $$('.choice',choices).forEach(b=>{ if(b.textContent===q.answer) b.classList.add('correct'); });
+      }
+      $('#placeNext').hidden = false;
+    });
+    choices.appendChild(btn);
+  });
+  $('#placeFeedback').textContent = `Question ${placeIndex+1} of ${placeQuestions.length}`;
+  $('#placeNext').hidden = true;
+  $('#placeFinish').hidden = true;
+}
+function finishPlacement(){
+  if(placeTimerInt){ clearInterval(placeTimerInt); placeTimerInt=null; }
+  const level = Math.min(UNITS.length, Math.max(1, Math.ceil(placeScore/3)));
+  state.startUnit = level;
+  state.placementLevel = level;
+  state.placementDone = true;
+  state.lastPlacementDate = new Date().toDateString();
+  // unlock units up to level by marking previous lessons complete? Instead store startUnit; isLessonUnlocked uses completedLessons.
+  // Mark all lessons before startUnit as completed (crowns 1) so path unlocks.
+  const all = [];
+  UNITS.forEach(u=>u.lessons.forEach(l=>all.push(l)));
+  // find first lesson of target unit
+  const targetUnit = UNITS[level-1];
+  const firstLessonId = targetUnit.lessons[0].id;
+  const idx = all.findIndex(l=>l.id===firstLessonId);
+  for(let i=0;i<idx;i++){ state.completedLessons[all[i].id] = {crowns:1}; }
+  saveState();
+  $('#placementModal').hidden = true;
+  renderPath();
+  alert(`Placement complete! You placed into Unit ${level}. Starting there.`);
+}
+document.getElementById('placeNext').addEventListener('click', ()=>{ placeIndex++; renderPlaceQuestion(); });
+document.getElementById('placeFinish').addEventListener('click', finishPlacement);
+
+// ---------- Init ----------
+function init(){
+  if(state.dark){ document.body.classList.add('dark'); }
+  initBg();
+  if(!state.user){ state.user = 'Learner'; saveState(); }
+  // placement test
+  const today = new Date().toDateString();
+  const last = state.lastPlacementDate;
+  let needTest = !state.placementDone;
+  if(last){
+    const diff = (new Date(today) - new Date(last))/(1000*60*60*24);
+    if(diff >= 7) needTest = true;
+  }
+  if(needTest){
+    setTimeout(startPlacementTest, 500);
+  }
+  updateTopbar();
+  renderPath();
+  // voices load
+  if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = ()=>{}; }
+  // streak check on load
+  if(state.lastPlayDate && state.lastPlayDate !== today){
+    const yesterday = new Date(Date.now()-86400000).toDateString();
+    if(state.lastPlayDate !== yesterday){ /* streak broken */ state.streak = 0; saveState(); }
+  }
+  if(state.dailyDate !== today){ state.dailyXp = 0; state.dailyDate = today; saveState(); }
+  updateStreak();
+  updateTopbar();
+  updateDailyGoal();
+  setTimeout(()=>{ const c=document.querySelector('.path-circle.current'); if(c) c.scrollIntoView({block:'center',behavior:'smooth'}); },100);
+  const wotdList = [
+    {de:"Hallo",en:"Hello"},{de:"Danke",en:"Thanks"},{de:"Bitte",en:"Please"},{de:"Guten Morgen",en:"Good morning"},
+    {de:"Liebe",en:"Love"},{de:"Freund",en:"Friend"},{de:"Familie",en:"Family"},{de:"Haus",en:"House"},
+  ];
+  const w = wotdList[Math.floor(Math.random()*wotdList.length)];
+  document.getElementById('wotdWord').textContent = w.de;
+  document.getElementById('wotdMeaning').textContent = w.en;
+  document.getElementById('wotdSpeak').onclick = ()=>speak(w.de);
+}
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){
+    const lo = document.getElementById('lessonOverlay');
+    if(lo && !lo.hidden){ if(confirm('Quit lesson?')) lo.hidden=true; }
+    const rm = document.getElementById('resultModal');
+    if(rm && !rm.hidden) rm.hidden=true;
+    const sm = document.getElementById('storyModal');
+    if(sm && !sm.hidden) sm.hidden=true;
+  }
+  if(e.key==='Enter'){
+    const cb = document.getElementById('checkBtn');
+    const cn = document.getElementById('continueBtn');
+    if(cb && !cb.hidden && !cb.disabled) cb.click();
+    else if(cn && !cn.hidden) cn.click();
+  }
+});
+// ---------- VFX background ----------
+function initBg(){
+  const canvas = document.getElementById('bgCanvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let w, h, particles=[];
+  function resize(){ w=canvas.width=window.innerWidth; h=canvas.height=window.innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  for(let i=0;i<60;i++) particles.push({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,r:Math.random()*2+1,hue:100+Math.random()*40});
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    // gradient
+    const g = ctx.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,'#e8f5e9'); g.addColorStop(1,'#f1f8e9');
+    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+    particles.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0||p.x>w) p.vx*=-1;
+      if(p.y<0||p.y>h) p.vy*=-1;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`hsla(${p.hue},60%,60%,0.35)`; ctx.fill();
+    });
+    // connect
+    for(let i=0;i<particles.length;i++){
+      for(let j=i+1;j<particles.length;j++){
+        const dx=particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        if(d<120){ ctx.strokeStyle=`rgba(88,204,2,${0.15*(1-d/120)})`; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(particles[i].x,particles[i].y); ctx.lineTo(particles[j].x,particles[j].y); ctx.stroke(); }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+  // mouse reactivity
+  window.addEventListener('mousemove', e=>{
+    particles.forEach(p=>{
+      const dx=p.x-e.clientX, dy=p.y-e.clientY; const d=Math.sqrt(dx*dx+dy*dy);
+      if(d<100){ p.vx += dx/d*0.05; p.vy += dy/d*0.05; }
+    });
+  });
+}
+const tips = [
+  "Practice every day to keep your streak!",
+  "German nouns are capitalized.",
+  "Don't forget the Umlauts: ä, ö, ü.",
+  "Der, die, das - learn the gender with each noun.",
+  "Speak out loud to improve pronunciation.",
+];
+const duoFab = document.getElementById('duoFab');
+const duoBubble = document.getElementById('duoBubble');
+duoFab.addEventListener('click', ()=>{
+  duoBubble.textContent = tips[Math.floor(Math.random()*tips.length)];
+  duoBubble.hidden = !duoBubble.hidden;
+});
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
+init();
+setInterval(()=>{ /* keep alive */ }, 1000);

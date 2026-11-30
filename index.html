@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Duolingo - Learn German</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css" />
+<link rel="manifest" href="manifest.json" />
+</head>
+<body>
+<canvas id="bgCanvas" style="position:fixed;inset:0;z-index:-1;pointer-events:none;"></canvas>
+<div id="app">
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="icon-btn" id="btnMenu" aria-label="Menu">&#9776;</button>
+      <div class="logo">
+        <svg class="owl-logo" viewBox="0 0 64 64" width="34" height="34"><use href="#duo"/></svg>
+        <span class="logo-text">duolingo</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="stat-pill" id="statStreak"><span class="fire">&#128293;</span><span id="streakVal">0</span></div>
+      <div class="stat-pill gems"><span class="gem">&#128142;</span><span id="gemsVal">500</span></div>
+      <div class="stat-pill hearts"><span class="heart">&#10084;&#65039;</span><span id="heartsVal">5</span></div>
+      <div class="avatar" id="avatarBtn">U</div>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <nav class="side-nav">
+      <a class="side-item active" data-view="learn" href="#"><span class="side-icon">&#127891;</span> Learn</a>
+      <a class="side-item" data-view="practice" href="#"><span class="side-icon">&#128218;</span> Practice</a>
+      <a class="side-item" data-view="leaderboard" href="#"><span class="side-icon">&#127942;</span> Leaderboard</a>
+      <a class="side-item" data-view="quests" href="#"><span class="side-icon">&#127919;</span> Quests</a>
+      <a class="side-item" data-view="shop" href="#"><span class="side-icon">&#128722;</span> Shop</a>
+      <a class="side-item" data-view="profile" href="#"><span class="side-icon">&#128100;</span> Profile</a>
+      <a class="side-item" data-view="more" href="#"><span class="side-icon">&#8943;</span> More</a>
+    </nav>
+    <div class="side-footer">
+      <div class="league-mini" id="leagueMini">
+        <div class="league-icon bronze">&#129353;</div>
+        <div>
+          <div class="league-name">Bronze League</div>
+          <div class="league-rank">Rank 12 of 30</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- LEARN VIEW -->
+    <section class="view active" id="view-learn">
+      <div class="learn-header">
+        <h2>German Course</h2>
+        <div class="course-switch">
+          <button class="course-btn active">DE German</button>
+          <button class="course-btn">+ Add course</button>
+        </div>
+      </div>
+      <div class="daily-goal">
+        <div class="dg-owl"><svg viewBox="0 0 64 64" width="48" height="48"><use href="#duo"/></svg></div>
+        <div class="dg-info">
+          <div class="dg-title">Daily Goal</div>
+          <div class="dg-bar"><div class="dg-fill" id="dailyFill"></div></div>
+          <div class="dg-text" id="dailyText">0 / 50 XP</div>
+        </div>
+      </div>
+      <div class="wotd" id="wotd">
+        <div class="wotd-label">Word of the day</div>
+        <div class="wotd-word" id="wotdWord">Hallo</div>
+        <div class="wotd-meaning" id="wotdMeaning">Hello</div>
+        <button class="speaker-btn" id="wotdSpeak">&#128266;</button>
+      </div>
+      <div class="path-container" id="pathContainer"></div>
+    </section>
+
+    <!-- PRACTICE VIEW -->
+    <section class="view" id="view-practice">
+      <h2>Practice</h2>
+      <p class="muted">Strengthen your skills with personalized practice.</p>
+      <div class="practice-grid">
+        <div class="practice-card"><div class="pc-icon">&#128293;</div><h3>Daily Practice</h3><p>5 min</p><button class="btn primary" data-action="practice">Start</button></div>
+        <div class="practice-card"><div class="pc-icon">&#128218;</div><h3>Review Mistakes</h3><p>10 words</p><button class="btn primary" data-action="practice">Start</button></div>
+        <div class="practice-card"><div class="pc-icon">&#127908;</div><h3>Pronunciation</h3><p>Speak out loud</p><button class="btn primary" data-action="practice">Start</button></div>
+        <div class="practice-card"><div class="pc-icon">&#128172;</div><h3>Stories</h3><p>Read & listen</p><button class="btn primary" data-action="story">Start</button></div>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD VIEW -->
+    <section class="view" id="view-leaderboard">
+      <h2>Leaderboard</h2>
+      <div class="league-tabs">
+        <button class="league-tab active">Bronze</button>
+        <button class="league-tab">Silver</button>
+        <button class="league-tab">Gold</button>
+        <button class="league-tab">Sapphire</button>
+        <button class="league-tab">Ruby</button>
+        <button class="league-tab">Emerald</button>
+        <button class="league-tab">Amethyst</button>
+        <button class="league-tab">Pearl</button>
+        <button class="league-tab">Obsidian</button>
+        <button class="league-tab">Diamond</button>
+      </div>
+      <div class="league-info">
+        <div class="league-badge bronze">&#129353;</div>
+        <div>
+          <h3>Bronze League</h3>
+          <p class="muted">Top 10 advance to Silver. Bottom 5 drop.</p>
+        </div>
+      </div>
+      <table class="lb-table" id="lbTable"></table>
+    </section>
+
+    <!-- QUESTS VIEW -->
+    <section class="view" id="view-quests">
+      <h2>Quests</h2>
+      <div class="quests-list" id="questsList"></div>
+    </section>
+
+    <!-- SHOP VIEW -->
+    <section class="view" id="view-shop">
+      <h2>Shop</h2>
+      <div class="shop-grid" id="shopGrid"></div>
+    </section>
+
+    <!-- PROFILE VIEW -->
+    <section class="view" id="view-profile">
+      <div class="profile-header">
+        <div class="avatar big" id="profileAvatar">U</div>
+        <div>
+          <h2 id="profileName">Learner</h2>
+          <p class="muted" id="profileJoined">Joined recently</p>
+          <input class="text-input" id="nameInput" placeholder="Your name" style="max-width:240px;margin-top:8px;">
+        </div>
+      </div>
+      <div class="avatar-picker">
+        <span>Pick avatar:</span>
+        <button class="av-btn" data-av="🦉">🦉</button>
+        <button class="av-btn" data-av="🐯">🐯</button>
+        <button class="av-btn" data-av="🦊">🦊</button>
+        <button class="av-btn" data-av="🐼">🐼</button>
+        <button class="av-btn" data-av="🐸">🐸</button>
+        <button class="av-btn" data-av="U">U</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="sc-val" id="pXp">0</div><div class="sc-label">Total XP</div></div>
+        <div class="stat-card"><div class="sc-val" id="pStreak">0</div><div class="sc-label">Day Streak</div></div>
+        <div class="stat-card"><div class="sc-val" id="pLessons">0</div><div class="sc-label">Lessons</div></div>
+        <div class="stat-card"><div class="sc-val" id="pWords">0</div><div class="sc-label">Words</div></div>
+      </div>
+      <h3>This week</h3>
+      <div class="week-grid" id="weekGrid"></div>
+      <h3>Achievements</h3>
+      <div class="ach-grid" id="achGrid"></div>
+    </section>
+
+    <!-- MORE VIEW -->
+    <section class="view" id="view-more">
+      <h2>More</h2>
+      <div class="more-list">
+        <button class="more-item" data-action="reset">Reset progress</button>
+        <button class="more-item" data-action="toggleSound">Toggle sound</button>
+        <button class="more-item" data-action="toggleTheme">Toggle dark mode</button>
+        <button class="more-item" data-action="toggleMic">Toggle microphone</button>
+        <button class="more-item" data-action="export">Export progress</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lesson overlay -->
+  <div class="lesson-overlay" id="lessonOverlay" hidden>
+    <div class="lesson-top">
+      <button class="close-btn" id="lessonClose">&#10005;</button>
+      <div class="progress-bar"><div class="progress-fill" id="lessonProgress"></div></div>
+      <div class="hearts-mini"><span class="heart">&#10084;&#65039;</span><span id="lessonHearts">5</span></div>
+    </div>
+    <div class="lesson-body" id="lessonBody"></div>
+    <div class="lesson-footer">
+      <div class="feedback" id="lessonFeedback"></div>
+      <button class="btn check-btn" id="checkBtn" disabled>Check</button>
+      <button class="btn continue-btn" id="continueBtn" hidden>Continue</button>
+      <button class="btn retry-btn" id="retryBtn" hidden>Try again</button>
+    </div>
+  </div>
+
+  <!-- Placement modal -->
+  <div class="modal" id="placementModal" hidden>
+    <div class="modal-card" style="max-width:560px;text-align:left;">
+      <h2>Placement Test</h2>
+      <p class="muted">15 minutes. Answer to find your level.</p>
+      <div class="placement-timer">Time: <span id="placeTimer">15:00</span></div>
+      <div id="placeQuestion"></div>
+      <div class="choices" id="placeChoices"></div>
+      <div class="feedback" id="placeFeedback"></div>
+      <button class="btn primary" id="placeNext" hidden>Next</button>
+      <button class="btn primary" id="placeFinish" hidden>Finish</button>
+    </div>
+  </div>
+  <!-- Story modal -->
+  <div class="modal" id="storyModal" hidden>
+    <div class="modal-card" style="max-width:520px;text-align:left;">
+      <h2 id="storyTitle">Story</h2>
+      <div id="storyLines" style="margin:16px 0;"></div>
+      <h3 id="storyQuestion"></h3>
+      <div class="choices" id="storyChoices"></div>
+      <div class="feedback" id="storyFeedback"></div>
+      <button class="btn primary" id="storyClose" style="margin-top:12px;">Close</button>
+    </div>
+  </div>
+  <!-- Result modal -->
+  <div class="modal" id="resultModal" hidden>
+    <div class="modal-card">
+      <div class="result-owl" id="resultOwl"></div>
+      <h2 id="resultTitle">Lesson complete!</h2>
+      <div class="result-stats">
+        <div><span id="resultXp">+10 XP</span></div>
+        <div><span id="resultAccuracy">100%</span> accuracy</div>
+      </div>
+      <button class="btn primary" id="resultContinue">Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- SVG defs for Duo owl -->
+<svg style="position:absolute;width:0;height:0;" aria-hidden="true">
+  <defs>
+    <g id="duo">
+      <ellipse cx="32" cy="40" rx="22" ry="20" fill="#58CC02"/>
+      <ellipse cx="32" cy="26" rx="18" ry="16" fill="#58CC02"/>
+      <ellipse cx="24" cy="24" rx="6" ry="7" fill="#fff"/>
+      <ellipse cx="40" cy="24" rx="6" ry="7" fill="#fff"/>
+      <circle cx="25" cy="25" r="3" fill="#333"/>
+      <circle cx="41" cy="25" r="3" fill="#333"/>
+      <polygon points="32,29 29,33 35,33" fill="#FF9600"/>
+      <ellipse cx="32" cy="44" rx="10" ry="6" fill="#89E219"/>
+      <ellipse cx="14" cy="40" rx="4" ry="7" fill="#58CC02"/>
+      <ellipse cx="50" cy="40" rx="4" ry="7" fill="#58CC02"/>
+    </g>
+  </defs>
+</svg>
+
+<nav class="bottom-nav">
+  <a data-view="learn">🎓</a>
+  <a data-view="practice">📚</a>
+  <a data-view="leaderboard">🏆</a>
+  <a data-view="quests">🎯</a>
+  <a data-view="shop">🛒</a>
+  <a data-view="profile">👤</a>
+</nav>
+<div class="duo-fab" id="duoFab">
+  <svg viewBox="0 0 64 64" width="44" height="44"><use href="#duo"/></svg>
+  <div class="duo-bubble" id="duoBubble" hidden></div>
+</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

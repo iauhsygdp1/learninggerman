@@ -1235,9 +1235,9 @@ function initBg(){
   let mouse = {x:-9999,y:-9999,active:false};
 
   const ch = document.createElement('div');
-  ch.style.cssText='position:fixed;width:16px;height:16px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;';
+  ch.style.cssText='position:fixed;left:0;top:0;width:16px;height:16px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;will-change:transform;';
   document.body.appendChild(ch);
-  window.addEventListener('mousemove', e=>{ mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; ch.style.left=e.clientX+'px'; ch.style.top=e.clientY+'px'; });
+  window.addEventListener('mousemove', e=>{ mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; ch.style.transform=`translate(${e.clientX-8}px,${e.clientY-8}px)`; }, {passive:true});
   window.addEventListener('mouseleave', ()=>{ mouse.active=false; mouse.x=-9999; mouse.y=-9999; });
 
   const cell = mobile ? 24 : 20;
@@ -1276,8 +1276,8 @@ function initBg(){
         const ny=(py/Math.max(h,1))*Math.PI*2;
         const band = Math.sin(nx*1.2) + Math.sin(ny*1.6)*0.7 + Math.sin((nx+ny)*0.8)*0.5;
         const level = band > 0.9 ? 2 : band > 0.1 ? 1 : 0;
-        const alpha = level===2 ? 0.16 : level===1 ? 0.10 : 0.055;
-        asciiCtx.fillStyle = `rgba(210,210,210,${alpha})`;
+        const alpha = level===2 ? 0.34 : level===1 ? 0.22 : 0.12;
+        asciiCtx.fillStyle = `rgba(220,220,220,${alpha})`;
         asciiCtx.fillText(chars[level], px+cell/2, py+cell/2);
       }
     }
@@ -1289,11 +1289,11 @@ function initBg(){
   function waveY(line,x,time){ const wl=waves[line]; return h*wl.base + Math.sin(x*wl.freq + time*wl.speed + wl.phase)*wl.amp + Math.sin(x*wl.freq*0.55 - time*wl.speed*0.7)*wl.amp*0.35; }
 
   function drawBackground(){
-    ctx.fillStyle='#050506'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#0a0a0c'; ctx.fillRect(0,0,w,h);
     const g1=ctx.createRadialGradient(w*0.25,h*0.2,0,w*0.25,h*0.2,w*0.7);
-    g1.addColorStop(0,'rgba(255,255,255,0.04)'); g1.addColorStop(1,'transparent'); ctx.fillStyle=g1; ctx.fillRect(0,0,w,h);
+    g1.addColorStop(0,'rgba(255,255,255,0.02)'); g1.addColorStop(1,'transparent'); ctx.fillStyle=g1; ctx.fillRect(0,0,w,h);
     const g2=ctx.createRadialGradient(w*0.75,h*0.75,0,w*0.75,h*0.75,w*0.8);
-    g2.addColorStop(0,'rgba(140,160,190,0.03)'); g2.addColorStop(1,'transparent'); ctx.fillStyle=g2; ctx.fillRect(0,0,w,h);
+    g2.addColorStop(0,'rgba(140,160,190,0.015)'); g2.addColorStop(1,'transparent'); ctx.fillStyle=g2; ctx.fillRect(0,0,w,h);
   }
 
   function drawAscii(time){
@@ -1317,7 +1317,7 @@ function initBg(){
       ctx.beginPath();
       for(let x=0;x<=w;x+=10){ const y=waveY(i,x,time); if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
       ctx.strokeStyle=`rgba(220,220,220,${0.085 - i*0.01})`;
-      ctx.lineWidth=1; ctx.shadowColor='rgba(255,255,255,0.10)'; ctx.shadowBlur=5; ctx.stroke(); ctx.shadowBlur=0;
+      ctx.lineWidth=1; ctx.stroke();
     });
   }
 
@@ -1341,7 +1341,7 @@ function initBg(){
         }
       }
       ctx.beginPath(); ctx.arc(p.renderX,p.renderY,p.size,0,Math.PI*2);
-      ctx.fillStyle='rgba(235,245,255,0.85)'; ctx.shadowColor='rgba(180,220,255,0.8)'; ctx.shadowBlur=8; ctx.fill(); ctx.shadowBlur=0;
+      ctx.fillStyle='rgba(235,245,255,0.85)'; ctx.fill();
     });
   }
 

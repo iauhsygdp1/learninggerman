@@ -300,6 +300,7 @@ let currentExercise = null;
 let answered = false;
 let matchState = null;
 let arrangeState = null;
+let skipTimer = null;
 
 
 function buildWritingTest(uIdx){
@@ -354,6 +355,7 @@ function startLesson(lesson){
 }
 
 function endLesson(){
+  clearSkipTimer();
   $('#lessonOverlay').hidden = true;
   document.body.classList.remove('lesson-open');
   // mark completed if finished all
@@ -409,7 +411,14 @@ function updateLessonProgress(){
   $('#lessonProgress').style.width = pct+'%';
 }
 
+
+function clearSkipTimer(){ if(skipTimer){ clearTimeout(skipTimer); skipTimer=null; } const b=document.getElementById('skipBtn'); if(b) b.hidden=true; }
+function startSkipTimer(){
+  clearSkipTimer();
+  skipTimer = setTimeout(()=>{ const b=document.getElementById('skipBtn'); if(b && !answered) b.hidden=false; }, 60000);
+}
 function renderExercise(){
+  clearSkipTimer();
   answered = false;
   $('#lessonFeedback').textContent='';
   $('#lessonFeedback').className='feedback';
@@ -431,6 +440,7 @@ function renderExercise(){
     case 'arrange': renderArrange(ex,body); break;
     case 'fill': renderFill(ex,body); break;
   }
+  startSkipTimer();
 }
 
 
@@ -548,40 +558,49 @@ function renderSpeak(ex,body){
   sp.onclick = ()=>speak(ex.target);
   const wrap = document.createElement('div'); wrap.style.textAlign='center'; wrap.appendChild(sp);
   body.appendChild(wrap);
-  const mic = document.createElement('button'); mic.className='mic-btn'; mic.innerHTML='&#127908;';
-  mic.id='micBtn';
+  const mic = document.createElement('button'); mic.className='mic-btn'; mic.innerHTML='&#127908;'; mic.id='micBtn';
   const spoken = document.createElement('div'); spoken.className='spoken-text'; spoken.id='spokenText'; spoken.textContent='Tap the microphone and speak';
   body.appendChild(mic);
   body.appendChild(spoken);
-  // speech recognition
+
+  // Always provide type fallback (important on mobile)
+  const fallbackWrap = document.createElement('div'); fallbackWrap.style.marginTop='10px';
+  const typeBtn = document.createElement('button'); typeBtn.className='btn ghost'; typeBtn.type='button'; typeBtn.textContent='Type instead';
+  const inp = document.createElement('input'); inp.className='text-input'; inp.id='answerInput'; inp.placeholder='Type the sentence...'; inp.style.display='none'; inp.style.marginTop='8px';
+  inp.addEventListener('input', ()=>{ $('#spokenText').textContent = inp.value; $('#checkBtn').disabled = inp.value.trim()===''; });
+  typeBtn.onclick = ()=>{ inp.style.display = inp.style.display==='none' ? 'block' : 'none'; if(inp.style.display==='block') inp.focus(); };
+  fallbackWrap.appendChild(typeBtn); fallbackWrap.appendChild(inp);
+  body.appendChild(fallbackWrap);
+
   let rec = null;
-  if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(SR){
     rec = new SR();
     rec.lang = 'de-DE';
     rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
     rec.onresult = (e)=>{
       let txt = '';
-      for(let i=0;i<e.results.length;i++) txt += e.results[i][0].transcript;
-      $('#spokenText').textContent = txt;
-      $('#checkBtn').disabled = txt.trim()==='';
+      for(let i=0;i<e.results.length;i++){ txt += (e.results[i][0]?.transcript||''); }
+      txt = txt.trim();
+      if(txt){ $('#spokenText').textContent = txt; $('#checkBtn').disabled = false; }
     };
+    rec.onerror = ()=>{ mic.classList.remove('listening'); $('#spokenText').textContent = 'Mic not detected. You can type instead.'; inp.style.display='block'; };
     rec.onend = ()=>{ mic.classList.remove('listening'); };
-  } else {
-    // fallback: text input
-    const inp = document.createElement('input'); inp.className='text-input'; inp.id='answerInput'; inp.placeholder='Type the sentence...';
-    inp.addEventListener('input', ()=>{ $('#spokenText').textContent = inp.value; $('#checkBtn').disabled = inp.value.trim()===''; });
-    body.appendChild(inp);
   }
-  mic.addEventListener('click', ()=>{
-    if(!rec){ 
-      const inp = document.getElementById('answerInput');
-      if(inp){ inp.focus(); }
-      return; 
-    }
+
+  mic.addEventListener('click', async ()=>{
     if(!state.mic){ alert('Microphone disabled in settings.'); return; }
+    // ensure permission prompt on mobile
+    try{ if(navigator.mediaDevices?.getUserMedia){ await navigator.mediaDevices.getUserMedia({audio:true}); } }catch(e){ /* ignore, SR may still prompt */ }
+    if(!rec){
+      $('#spokenText').textContent = 'Speech recognition not supported here. Type instead.';
+      inp.style.display='block'; inp.focus(); return;
+    }
     mic.classList.add('listening');
-    try{ rec.start(); }catch(e){}
+    $('#spokenText').textContent = 'Listening...';
+    try{ rec.start(); }catch(e){ try{ rec.stop(); setTimeout(()=>{ try{ rec.start(); }catch(_){} },200); }catch(_){} }
   });
   mic._rec = rec;
   $('#checkBtn').disabled = true;
@@ -747,6 +766,7 @@ $('#checkBtn').addEventListener('click', ()=>{
     correct = (matchState && matchState.matched === matchState.pairs.length);
   }
   answered = true;
+  clearSkipTimer();
   if(correct){
     lessonCorrect++;
     lessonXp += 10;
@@ -849,6 +869,18 @@ $('#continueBtn').addEventListener('click', ()=>{
     renderExercise();
     saveResumeState({view:'learn', lessonId: currentLesson?.id, exIndex});
   }
+});
+$('#skipBtn').addEventListener('click', ()=>{
+  clearSkipTimer();
+  answered = true;
+  state.consecCorrect = 0;
+  showFeedback(false, getCorrectAnswer(currentExercise));
+  $('#skipBtn').hidden = true;
+  $('#checkBtn').hidden = true;
+  $('#retryBtn').hidden = true;
+  $('#continueBtn').hidden = false;
+  const inp = $('#answerInput'); if(inp) inp.disabled=true;
+  $$('.choice', $('#lessonBody')).forEach(c=>c.classList.add('disabled'));
 });
 $('#retryBtn').addEventListener('click', ()=>{
   // re-render same exercise
